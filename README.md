@@ -1,14 +1,58 @@
-# Kata
+<div align="center">
+<a href="#installation"><img src=".claude-plugin/icon.png" width="180" height="180" alt="Kata"/></a>
 
-<img src=".claude-plugin/icon.png" alt="Kata icon: a torii gate" width="96">
+<h2>Kata</h2>
+<p>Practised sequences for Claude Code. Write each step once as a command, chain commands into modes, run a whole mode or a single step with its own slash command, and watch every run live.</p>
 
-Practised sequences for Claude Code.
+<a href="#installation"><img src="https://img.shields.io/badge/Install-Claude%20Code%20plugin-D97757?style=for-the-badge" alt="Install the Claude Code plugin"/></a><br/>
 
-In martial arts a *kata* is a sequence of moves you drill until it runs on its own. Kata does the same for the work you repeat with Claude. You write each step once as a **command**, chain commands into **modes**, and run them from any terminal session, either a whole mode or a single step, each with its own slash command. While a run goes, Kata shows where it is: the current step, the issues a review found and how many are fixed, the branch, and every step's outcome.
+<sub>
+<b>Claude Code:</b> <code>/plugin install kata --marketplace DeepanshuGautam/kata</code><br/>
+<b>claude.ai and the desktop app:</b> Customize → Plugins → Add marketplace → <code>DeepanshuGautam/kata</code><br/>
+Latest: <a href="https://github.com/DeepanshuGautam/kata/releases/tag/kata--v0.2.0">Kata 0.2.0</a> |
+<a href="CHANGELOG.md">Changelog</a> |
+<a href="https://github.com/DeepanshuGautam/kata/releases">All releases</a>
+</sub>
 
-![A /kata pr run in Claude Code: the band above the prompt and the pane beside it follow the run from reading the plan, through a review that finds 4 issues and fixes them, to the pull request](docs/media/terminal-run.gif)
+<br/><br/>
 
-## Install
+<a href="https://github.com/DeepanshuGautam/kata/releases"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FDeepanshuGautam%2Fkata%2Fmain%2F.claude-plugin%2Fplugin.json&query=%24.version&label=version&style=flat&color=blue" alt="Version"/></a> <a href="https://docs.claude.com/en/docs/claude-code/plugins"><img src="https://img.shields.io/badge/platform-Claude%20Code-blue.svg?style=flat" alt="Platform: Claude Code"/></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/DeepanshuGautam/kata?style=flat&color=blue" alt="License: MIT"/></a> <a href="PRIVACY.md"><img src="https://img.shields.io/badge/telemetry-none-blue.svg?style=flat" alt="No telemetry"/></a>
+
+</div>
+
+<hr/>
+
+> [!IMPORTANT]
+> **Kata gives Claude the instructions in your library.** A library someone shares with you is like code someone else wrote: read its commands before you run them. Kata has no server and sends nothing anywhere; see [What Kata runs, reads, writes and sends](#what-kata-runs-reads-writes-and-sends).
+
+## About Kata
+
+In martial arts a *kata* is a sequence of moves you drill until it runs on its own. **Kata** does the same for the work you repeat with Claude. You write each step once as a **command**, chain commands into **modes**, and run them from any terminal session: a **whole mode** or a **single step**, each with **its own slash command**.
+
+While a run goes, Kata shows where it is: the **current step**, the **issues** a review found and how many are fixed, the **branch**, and every step's outcome, in a **band above the prompt**, the **status line** and a **pane** beside the chat. Your commands and modes live on a private **Kata Library page** on claude.ai that every session reads, so an edit there reaches every terminal.
+
+<div align="center">
+<img src="docs/media/terminal-run.gif" width="900" alt="A /kata pr run in Claude Code: the band above the prompt and the pane beside it follow the run from reading the plan, through a review that finds 4 issues and fixes them, to the pull request"/>
+</div>
+
+## Key Features
+
+- :new: **[PR review mode](#a-second-example-reviewing-a-pull-request):** Review someone else's pull request, sort every finding into major, minor or nit, and end with the right verdict: request changes on any major, comment on minors, approve on nits only. The band counts findings by severity. _(0.2.0)_
+- :new: **[Runner flags](#flags-for-a-mode):** `--dry-run` prints the plan and runs nothing; `--from`, `--only` and `--skip` choose the steps; `--no-confirm` passes confirm gates. _(0.2.0)_
+- **[Your own commands and modes](#commands-modes-and-slash-commands):** Write any number of steps as plain instructions and chain them into modes for releases, docs passes, migrations, triage or anything you repeat.
+- **[A slash command for every step](#commands-modes-and-slash-commands):** Give a command or mode a slash name and it becomes `/your-name`, registered within seconds, with nothing to reinstall.
+- **[Gates](#commands-modes-and-slash-commands):** Decide what happens after each step: go on, pause and ask you, or end the run when the step fails.
+- **[Live view of every run](#watching-a-run):** A band above the prompt with the step, its progress bar and a trail of steps; a status line; a pane with every step, issue and note; toasts and a native notification when a run waits for you.
+- **[Issues found and fixed](#watching-a-run):** Review steps record each issue with severity, file and line; fix steps count fixed out of found, in the band and the pane.
+- **[The Kata Library page](#the-kata-library-page):** Edit commands and modes on a private claude.ai page: reorder steps, rename, set slash names, export JSON, share with your team.
+- **[Steps library](#showcase-a-pull-request-workflow):** Start from worked examples, such as the eight-step pull-request workflow, and copy them into your library with one click.
+- **[Commit guard](#what-kata-runs-reads-writes-and-sends):** During a run, a commit whose message carries `Co-Authored-By`, `Generated with` or `Signed-off-by` is refused. Set it to always or never.
+- **[Offline library](#where-your-library-lives):** Your library is also kept as a local file, used when the page can't be reached, or as your only library.
+- **[Nothing sent anywhere](#what-kata-runs-reads-writes-and-sends):** No server, no telemetry, no compiled code. The mod is readable TypeScript.
+
+## Installation
+
+### Claude Code
 
 In a Claude Code session:
 
@@ -16,27 +60,42 @@ In a Claude Code session:
 /plugin install kata --marketplace DeepanshuGautam/kata
 ```
 
-Answer `y` to add the marketplace, then pick a scope. From a shell: `claude plugin install kata --marketplace DeepanshuGautam/kata`.
+Answer `y` to add the marketplace, then pick a scope. From a shell:
 
-On claude.ai or the Claude desktop app: Customize → Plugins → Add → **Add marketplace** → `DeepanshuGautam/kata`, then add **Kata**. It syncs into every Claude Code session signed in with the same account.
+```bash
+claude plugin install kata --marketplace DeepanshuGautam/kata
+```
 
-## Quick start
+### claude.ai and the Claude desktop app
+
+Customize → Plugins → Add → **Add marketplace** → `DeepanshuGautam/kata`, then add **Kata**. It syncs into every Claude Code session signed in with the same account.
+
+### From source
+
+```bash
+git clone https://github.com/DeepanshuGautam/kata.git
+claude --plugin-dir kata
+```
+
+## Using Kata
 
 A new install starts with an empty library: yours to fill.
 
 ```
-/kata-setup                     your own private Kata Library page on claude.ai, connected
-/kata examples                  the steps library: example commands and modes to copy
-/kata-edit add example pr       copy the pull-request workflow below into your library
-/kata modes                     the modes you can run
+/kata-setup                      your own private Kata Library page on claude.ai, connected
+/kata examples                   the steps library: example commands and modes to copy
+/kata-edit add example pr        copy the pull-request workflow below into your library
+/kata modes                      the modes you can run
 /kata pr "add a logging package" run a mode
-/kata-review                    run one step on its own, by its slash command
-/kata-panel                     open the live pane
+/kata-review                     run one step on its own, by its slash command
+/kata-panel                      open the live pane
 ```
 
 Plugin skills are namespaced, so `/kata` is also `/kata:kata`. The Kata mod registers the short name for you.
 
-## Commands, modes and slash commands
+For help or to report a problem, open an [issue](https://github.com/DeepanshuGautam/kata/issues).
+
+### Commands, modes and slash commands
 
 A **command** is one instruction Claude carries out, written as an order: "Review the whole change yourself…". It has a title, a gate and an optional slash name.
 
@@ -46,7 +105,7 @@ A **mode** is an ordered list of commands, such as `pr`: read → implement → 
 
 **Slash commands**: give any command or mode a `slash` name and the mod registers it. `/kata-review the logging package` runs `/kata run review the logging package`, and a mode's slash name runs the whole mode. A library can hold any number of commands and modes.
 
-## Showcase: a pull-request workflow
+### Showcase: a pull-request workflow
 
 This is the workflow Kata was built for, and it ships in the **steps library** (`library/examples.json`) for you to copy and adapt. It is not in your library until you add it.
 
@@ -63,7 +122,7 @@ This is the workflow Kata was built for, and it ships in the **steps library** (
 
 Run it as `/kata pr "1.0 PR 3 logging package"`, or any single step by its slash command. While it runs, the band and the pane show where it is: see [Watching a run](#watching-a-run).
 
-### A second example: reviewing a pull request
+#### A second example: reviewing a pull request
 
 `review-pr` reviews someone else's pull request and ends with the right verdict. Copy it with `/kata-edit add example review-pr`, then run `/kata review-pr 42`.
 
@@ -78,7 +137,7 @@ While it runs, the band counts the findings (`◆ 2 major · 1 minor · 3 nits`)
 
 Build your own the same way: a docs pass, a release, a migration, a bug triage. Each command is one instruction written as an order, and each mode is the order you run them in.
 
-## Where your library lives
+### Where your library lives
 
 | Source | When it is used |
 |---|---|
@@ -91,6 +150,46 @@ The page also has a **Steps library**, where you add example commands and modes 
 Edits on the page reach your terminal sessions when a session starts, every ten minutes, on `/kata-refresh`, and at every `/kata` call. A new or renamed slash command is registered within seconds of that, with nothing to reinstall. `/kata-sync` pulls the page with a diff, and `/kata-sync --from file.json` imports an export.
 
 Share the page with your team, and everyone with the plugin runs the same steps. Only people with edit access can change it.
+
+### Settings (`/config` → Kata)
+
+| Setting | Default | Meaning |
+|---|---|---|
+| Library source | artifact | `artifact` or `local` |
+| Kata Library artifact URL | empty | the page holding your commands and modes (`/kata-setup` fills it in) |
+| Block commit trailers | during-kata | `during-kata`, `always`, `never` |
+| Show the run band | on | the band above the prompt during a run |
+| Notify when a run waits or ends | on | native notifications through your terminal |
+
+### Commands
+
+| Command | What it does |
+|---|---|
+| `/kata MODE [args]` | Run a mode |
+| `/kata run COMMAND [args]` | Run one command |
+| `/kata modes`, `/kata commands` | List the library |
+| `/kata examples` | Browse the steps library |
+| `/kata status`, `/kata stop` | Show or end the current run |
+| `/kata-setup [URL] [--local]` | Create or connect your Kata Library page |
+| `/kata-edit …` | Create, change, rename or delete commands and modes, or `add example ID` from the steps library |
+| `/kata-sync [--from file]` | Pull the page into the local file, showing what changed |
+| `/kata-refresh` | Pull the page now and re-register slash commands |
+| `/kata-panel` | Open the pane |
+| `/<slash>` | Any command or mode's own slash command |
+
+#### Flags for a mode
+
+Add them anywhere after the mode, also after its slash command (`/kata-pr --dry-run`). A step is its command id or its number in the mode.
+
+| Flag | What it does |
+|---|---|
+| `--dry-run` | Print the plan (each step, its gate, run or skipped) and stop. Nothing runs, nothing is written. |
+| `--from STEP` | Start at that step; the ones before are marked skipped |
+| `--only STEP,STEP` | Run only those steps |
+| `--skip STEP,STEP` | Run all but those steps |
+| `--no-confirm` | Don't pause at `confirm` gates; `stop-on-fail` still stops |
+
+With any flag, Kata prints the plan before the first step. Skipped steps show as skipped in the band and the pane, with the reason. For example, `/kata pr "logging" --from review --skip pr` reviews, fixes, verifies and commits a change already written, without opening the pull request.
 
 ## The Kata Library page
 
@@ -150,45 +249,11 @@ The `/kata` skill runs the steps and writes `.kata/state.json` in the project, w
 
 Commands report progress in a generic way, so your own commands light up the same mods. A step that finds things records them as issues, a step that works through a list reports `done/total`, and a running step names its current activity. The review, fix, verify and acceptance commands in the steps library show the pattern.
 
-## Settings (`/config` → Kata)
+## Compatibility
 
-| Setting | Default | Meaning |
-|---|---|---|
-| Library source | artifact | `artifact` or `local` |
-| Kata Library artifact URL | empty | the page holding your commands and modes (`/kata-setup` fills it in) |
-| Block commit trailers | during-kata | `during-kata`, `always`, `never` |
-| Show the run band | on | the band above the prompt during a run |
-| Notify when a run waits or ends | on | native notifications through your terminal |
-
-## Commands
-
-| Command | What it does |
-|---|---|
-| `/kata MODE [args]` | Run a mode |
-| `/kata run COMMAND [args]` | Run one command |
-| `/kata modes`, `/kata commands` | List the library |
-| `/kata examples` | Browse the steps library |
-| `/kata status`, `/kata stop` | Show or end the current run |
-| `/kata-setup [URL] [--local]` | Create or connect your Kata Library page |
-| `/kata-edit …` | Create, change, rename or delete commands and modes, or `add example ID` from the steps library |
-| `/kata-sync [--from file]` | Pull the page into the local file, showing what changed |
-| `/kata-refresh` | Pull the page now and re-register slash commands |
-| `/kata-panel` | Open the pane |
-| `/<slash>` | Any command or mode's own slash command |
-
-### Flags for a mode
-
-Add them anywhere after the mode, also after its slash command (`/kata-pr --dry-run`). A step is its command id or its number in the mode.
-
-| Flag | What it does |
-|---|---|
-| `--dry-run` | Print the plan (each step, its gate, run or skipped) and stop. Nothing runs, nothing is written. |
-| `--from STEP` | Start at that step; the ones before are marked skipped |
-| `--only STEP,STEP` | Run only those steps |
-| `--skip STEP,STEP` | Run all but those steps |
-| `--no-confirm` | Don't pause at `confirm` gates; `stop-on-fail` still stops |
-
-With any flag, Kata prints the plan before the first step. Skipped steps show as skipped in the band and the pane, with the reason. For example, `/kata pr "logging" --from review --skip pr` reviews, fixes, verifies and commits a change already written, without opening the pull request.
+- **Claude Code** with plugins. The `/kata`, `/kata-setup`, `/kata-edit` and `/kata-sync` skills run the steps and keep the library.
+- **The live view** (band, status line, pane, toasts, notifications, slash commands from your library and the commit guard) comes from the Kata mod, a plugin hooks module that Claude Code loads with the plugin.
+- **The Kata Library page** is a private claude.ai artifact. Without one, Kata keeps your library in a local file: set the library source to `local`.
 
 ## What Kata runs, reads, writes and sends
 
@@ -221,16 +286,23 @@ It never changes Claude's permission settings. The instructions Claude follows c
 
 ```
 claude --plugin-dir .            load this checkout in a session
-claude plugin validate .         manifest and hooks module
+mise run ci                      the CI checks: validate, library schema, embedded steps library, tests
 claude plugin test .             the mod's tests (hooks/*.test.tsx)
 tsc -p .                         type-check, once the engine has written .claude-plugin/types/
 ```
 
-## License
+The GitHub workflow runs only when started by hand; run `mise run ci` before a merge or a release.
 
-MIT. Made by [Deepanshu Gautam](https://github.com/DeepanshuGautam).
-
-## Updating the pictures
+### Updating the pictures
 
 Every image and video in this README and on the website comes from `mise run media`. It draws the band and pane through the mod itself (`hooks/media.test.tsx`), and the Kata Library page from `artifact/kata-library.html` with the steps library. It then writes `docs/media/`, replacing what was there. Run it after any change you can see in the band, the pane or the page, and commit `docs/media/` with that change. `mise run assets:export` then files a copy in the maintainer's Google Drive, one folder per version (`gautam-systems/kata/<version>/`, or `KATA_DRIVE_DIR`).
 
+## Contact and Community
+
+- **Website:** [deepanshugautam.com/apps/kata](https://www.deepanshugautam.com/apps/kata)
+- **Questions, bugs and ideas:** [GitHub Issues](https://github.com/DeepanshuGautam/kata/issues)
+- **Security reports:** [SECURITY.md](SECURITY.md)
+- **What stays on your machine:** [PRIVACY.md](PRIVACY.md)
+- **Release notes:** [CHANGELOG.md](CHANGELOG.md)
+
+Kata is made by [Deepanshu Gautam](https://github.com/DeepanshuGautam) and released under the [MIT license](LICENSE).
