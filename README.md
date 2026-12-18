@@ -135,6 +135,18 @@ Run it as `/kata pr "1.0 PR 3 logging package"`, or any single step by its slash
 
 While it runs, the band counts the findings (`◆ 2 major · 1 minor · 3 nits`) and shows the verdict. `/kata review-pr 42 --skip pr-post` drafts the review without posting it. Run it again after new commits and it marks earlier findings fixed and looks only at the new code.
 
+#### A third example: from pull request to merge
+
+`pr-ci` runs the eight `pr` steps, then waits for CI and merges. Copy it with `/kata-edit add example pr-ci`, then run `/kata pr-ci "1.0 PR 3 logging package"`.
+
+| Step | Command | Slash | Gate | What Claude does |
+|---|---|---|---|---|
+| 1–8 | `read` … `pr` | | | The `pr` workflow above |
+| 9 | `ci` | `/kata-ci` | stop-on-fail | Watches the pull request's checks for up to `{{param.wait}}` minutes (20). A failure becomes an issue with its log lines. Still running: the run *waits* instead of blocking the session, and `/kata resume` picks it up |
+| 10 | `merge` | `/kata-merge` | confirm | Merges on green with a clean merge state, then pulls the base branch. When the change touches a carve-out (`{{param.carveouts}}`: user-facing text, secrets, migrations, licences, workflows) it stops for a person's review instead |
+
+Both commands take params, so a project can set its own wait or carve-outs: `--param wait=45`, or a step's `params` in its own copy of the mode.
+
 Build your own the same way: a docs pass, a release, a migration, a bug triage. Each command is one instruction written as an order, and each mode is the order you run them in.
 
 ### Where your library lives
