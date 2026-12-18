@@ -1,6 +1,9 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
+import { canonical, countChanges, parseName, snapshotShapeProblems } from '../scripts/drive-snapshot-core.mjs'
+import type { Snapshot } from '../scripts/drive-snapshot-core.mjs'
+
 import type { KataIssue, KataLibraryInfo, KataParkedRun, KataProgress, KataSeverity, KataState, KataStep, KataStepStatus, KataVerdict } from '../types'
 
 // ---------------------------------------------------------------------------------------------
@@ -313,6 +316,12 @@ const registered = new Set<string>()
 let kataCommand: string | undefined
 let kataAliased = false
 
+/** The folder of the local library copy: $KATA_HOME, else ~/.claude/kata. */
+async function kataHome($: EngineInterface): Promise<string> {
+  const path = await cachePath($)
+  return path ? path.replace(/\/library\.json$/, '') : ''
+}
+
 /** The local library copy, one path for the skills and the mod: $KATA_HOME/library.json, else ~/.claude/kata/library.json. */
 async function cachePath($: EngineInterface): Promise<string | undefined> {
   const kataHome = await $.env.get('KATA_HOME').catch(() => undefined)
@@ -427,6 +436,7 @@ async function refreshLibrary($: EngineInterface): Promise<void> {
   const projectText = pst && pst.kind === 'file' ? await $.fs.read(projectPath).catch(() => undefined) : undefined
   const project = typeof projectText === 'string' ? parseLibrary(projectText) : undefined
   if (newest.source === 'bundled') librarySource = 'bundled'
+  else if (driveSnapshot) librarySource = 'drive'
   else if (librarySource === 'bundled') librarySource = 'cache'
   await registerLibrary($, project ? layer(lib, project) : lib, project ? Object.keys(project.commands).length + Object.keys(project.modes).length : 0)
 }
@@ -461,6 +471,7 @@ async function registerLibrary($: EngineInterface, lib: Library, fromProject = 0
     source: librarySource,
     ...(syncedAt ? { syncedAt } : {}),
     ...(fromProject ? { fromProject } : {}),
+    ...(driveSnapshot ? { snapshot: driveSnapshot.name, ...(driveSnapshot.by ? { snapshotBy: driveSnapshot.by } : {}) } : {}),
     modes: Object.entries(lib.modes)
       .map(([id, m]) => ({
         id,
@@ -499,6 +510,75 @@ async function driveSettings($: EngineInterface, folder: string, path: string): 
   return { folder: f, folderId: f ? driveFolderId(f) : null, path: p }
 }
 
+/** The Drive snapshot the local copy came from, as the mod last pulled or found it. */
+let driveSnapshot: { name: string; by?: string } | undefined
+/** Failed reads of a snapshot, by name: a read can fail while Google Drive for desktop is still downloading it. */
+const driveFailures = new Map<string, number>()
+
+async function sha256(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('')
+}
+
+/**
+ * Picks up the newest snapshot of a Google Drive library from its folder on this computer (Google Drive for
+ * desktop). Lists only; reads a snapshot when its name is newer than drive-base.json's. Never writes a snapshot
+ * older than the base; a read that fails is tried again on the next tick, and a snapshot that fails its checks
+ * twice is passed over for the one before. Writes library.json and drive-base.json as the skills do.
+ */
+async function pullDrive($: EngineInterface, folder: string, label: string): Promise<'pulled' | 'unchanged' | 'waiting' | string> {
+  const entries = await $.fs.list(folder).catch(() => undefined)
+  if (!entries) return 'the Google Drive folder on this computer cannot be read'
+  const names = entries.filter(e => e.kind === 'file' && e.size > 0 && parseName(e.name)).map(e => e.name).sort().reverse()
+  if (!names.length) return 'the Google Drive folder has no snapshot yet'
+  const home = await kataHome($)
+  const basePath = `${home}/drive-base.json`
+  const baseText = await $.fs.read(basePath).catch(() => undefined)
+  let base: { name?: string; sequence?: number } | null = null
+  try { base = typeof baseText === 'string' ? JSON.parse(baseText) as { name?: string; sequence?: number } : null } catch { base = null }
+  const newest = names[0] ?? ''
+  if (base?.name === newest) {
+    if (!driveSnapshot) driveSnapshot = { name: newest }
+    return 'unchanged'
+  }
+  for (const name of names) {
+    if (base?.name === name || (parseName(name)?.sequence ?? 0) < (base?.sequence ?? 0)) return 'unchanged'
+    const text = await $.fs.read(`${folder}/${name}`).catch(() => undefined)
+    if (typeof text !== 'string') return 'waiting'
+    let snap: Snapshot | undefined
+    let problems: string[] = []
+    try {
+      snap = JSON.parse(text) as Snapshot
+      problems = snapshotShapeProblems(snap, name)
+      if (!problems.length && (await sha256(canonical(snap.library))) !== snap.libraryHash) problems = ['libraryHash does not match the library']
+    } catch {
+      problems = ['does not parse']
+    }
+    if (problems.length || !snap) {
+      const seen = (driveFailures.get(name) ?? 0) + 1
+      driveFailures.set(name, seen)
+      if (seen < 2) return 'waiting'
+      continue
+    }
+    const localPath = await cachePath($)
+    const before = localPath ? await $.fs.read(localPath).then(t => parseLibrary(t), () => undefined) : undefined
+    if (localPath) await $.fs.write(localPath, `${JSON.stringify(snap.library, null, 2)}\n`)
+    await $.fs.write(basePath, `${JSON.stringify({ name, sequence: snap.sequence, libraryHash: snap.libraryHash, syncedAt: new Date().toISOString(), snapshot: snap }, null, 2)}\n`)
+    driveSnapshot = { name, ...(snap.savedBy ? { by: snap.savedBy } : {}) }
+    syncedAt = new Date().toISOString()
+    cacheKey = ''
+    await refreshLibrary($)
+    // Someone else's save, not this computer's own, and not the first sync.
+    const own = label ? snap.savedBy === label : snap.basedOn === base?.name
+    if (base && !own) {
+      const c = countChanges(before, snap.library)
+      $.ui.toast(`⛩ Kata library updated from Google Drive (${String(snap.sequence).padStart(6, '0')}${snap.savedBy ? `, ${snap.savedBy}` : ''}): ${c.commands} command${c.commands === 1 ? '' : 's'}, ${c.modes} mode${c.modes === 1 ? '' : 's'} changed`)
+    }
+    return 'pulled'
+  }
+  return 'no snapshot in the Google Drive folder passes its checks'
+}
+
 async function syncFromArtifact($: EngineInterface, url: string): Promise<string> {
   if (!url) return 'the library source is local'
   const outcome = await pullArtifact($, url).catch((x: unknown) => `the artifact could not be read (${String(x)})`)
@@ -507,6 +587,12 @@ async function syncFromArtifact($: EngineInterface, url: string): Promise<string
     await markSynced($)
   }
   return outcome
+}
+
+/** A Kata skill's name as this session has it: `kata-sync`, or `kata:kata-sync` where plugin skills are namespaced. */
+async function skillName($: EngineInterface, base: string): Promise<string> {
+  const names = (await $.command.list().catch(() => [])).map(c => c.name)
+  return names.find(n => n.endsWith(`:${base}`)) ?? base
 }
 
 /** The /kata skill's name: `kata`, or `kata:kata` where plugin skills are namespaced. */
@@ -556,6 +642,9 @@ export const register: Register = (on, options) => {
     await refreshLibrary($).catch(() => undefined)
     await refresh($, prefs).catch(() => undefined)
     await refreshBranch($).catch(() => undefined)
+    const drive = source === 'drive' ? await driveSettings($, driveFolder, drivePath) : null
+    const driveLocal = drive?.path && (await $.fs.stat(drive.path).catch(() => undefined))?.kind === 'dir' ? drive.path : ''
+    if (driveLocal) await pullDrive($, driveLocal, driveLabel).catch(() => undefined)
     if (useArtifact) {
       // The first pull waits for the session to settle; the clock below pulls again every ten minutes.
       lastArtifactPull = Date.now()
@@ -567,6 +656,8 @@ export const register: Register = (on, options) => {
       await refresh($, prefs).catch(() => undefined)
       await refreshLibrary($).catch(() => undefined)
       if (ticks % 5 === 0) await refreshBranch($).catch(() => undefined)
+      // A Google Drive for desktop folder lists from local metadata, so a look every tick costs little.
+      if (driveLocal) await pullDrive($, driveLocal, driveLabel).catch(() => undefined)
       const m = Math.floor(Date.now() / 60000)
       if ((await read($, minute)) !== m) await update($, minute, () => m)
       if (useArtifact && Date.now() - lastArtifactPull > ARTIFACT_EVERY_MS) {
@@ -589,7 +680,23 @@ export const register: Register = (on, options) => {
       await refreshLibrary($)
       const info = await read($, library)
       const counts = `${info?.modes.length ?? 0} modes, ${info?.commands.length ?? 0} commands`
-      if (source === 'drive') return { text: `Kata library re-read from the local copy: ${counts}. It lives in a Google Drive folder: run /kata-sync to pull the newest snapshot.` }
+      if (source === 'drive') {
+        const drive = await driveSettings($, driveFolder, drivePath)
+        const local = drive.path && (await $.fs.stat(drive.path).catch(() => undefined))?.kind === 'dir' ? drive.path : ''
+        if (!local) {
+          // No folder on this computer: Claude syncs through the Drive connector.
+          runKata($, await skillName($, 'kata-sync'), '')
+          return { text: `Kata library: ${counts} in the local copy. Syncing with the Google Drive folder through /kata-sync.` }
+        }
+        const outcome = await pullDrive($, local, driveLabel)
+        const now = await read($, library)
+        const latest = `${now?.modes.length ?? 0} modes, ${now?.commands.length ?? 0} commands`
+        const snap = driveSnapshot ? ` (${driveSnapshot.name.slice(13, 19)}${driveSnapshot.by ? `, ${driveSnapshot.by}` : ''})` : ''
+        if (outcome === 'pulled') return { text: `Kata library synced from Google Drive${snap}: ${latest}.` }
+        if (outcome === 'unchanged') return { text: `Kata library is up to date with Google Drive${snap}: ${latest}.` }
+        if (outcome === 'waiting') return { text: `Google Drive is still bringing the newest snapshot to this computer; Kata picks it up within seconds.` }
+        return { text: `Kata could not sync with Google Drive here: ${outcome}. /kata-sync reads it through Claude.` }
+      }
       return { text: `Kata library re-read from the ${info?.source ?? 'bundled'} copy: ${counts}. Set the artifact URL in /config to pull from a Kata Library page.` }
     }
     const outcome = await syncFromArtifact($, syncUrl)
@@ -657,6 +764,7 @@ export const register: Register = (on, options) => {
       lines.push(`- Google Drive folder on this computer: ${drive.path || '(not set; use the Google Drive connector)'}`)
       lines.push(`- label on saves: ${driveLabel || '(none)'}`)
       lines.push(`- Drive snapshot tool: node ${$.plugin.root}/scripts/drive-snapshot.mjs`)
+      if (driveSnapshot) lines.push(`- Drive snapshot the mod last synced: ${driveSnapshot.name}${driveSnapshot.by ? ` (saved by ${driveSnapshot.by})` : ''}`)
       if (source === 'drive' && !drive.folderId && !drive.path) lines.push('- warning: the library source is drive but no Google Drive folder is set; Kata falls back to the local file. Say so when you run /kata, and point to /kata-setup --drive.')
     }
     if (source === 'artifact' && !artifactUrl) {
@@ -734,7 +842,7 @@ export const register: Register = (on, options) => {
       <Box flexDirection="column">
         <Text bold>Library</Text>
         <Text dimColor>
-          {info.source === 'artifact' ? 'Kata Library artifact' : info.source === 'cache' ? 'local copy' : 'no library yet'}
+          {info.source === 'artifact' ? 'Kata Library artifact' : info.source === 'drive' ? `Google Drive${info.snapshot ? ` · ${info.snapshot.slice(13, 19)}` : ''}${info.snapshotBy ? ` · ${info.snapshotBy}` : ''}` : info.source === 'cache' ? 'local copy' : 'no library yet'}
           {info.syncedAt ? ` · synced ${hhmm(info.syncedAt)}` : ''}{info.fromProject ? ` + ${info.fromProject} from this project` : ''} · {info.modes.length} modes · {info.commands.length} commands
         </Text>
         {info.modes.length + info.commands.length === 0 && (
@@ -784,7 +892,7 @@ export const register: Register = (on, options) => {
           {waitingSection}
           {librarySection}
           <Box gap={1}>
-            <Button key="refresh" label="Refresh library" onPress={() => runKata($, 'kata-refresh', '')} />
+            <Button key="refresh" label={info?.source === 'drive' ? 'Sync' : 'Refresh library'} onPress={() => runKata($, 'kata-refresh', '')} />
           </Box>
         </Box>
       )
@@ -875,7 +983,7 @@ export const register: Register = (on, options) => {
           ) : (
             <Button key="hideband" label="Hide band" onPress={() => update($, isBandHidden, () => true)} />
           )}
-          <Button key="refresh" label="Refresh library" onPress={() => runKata($, 'kata-refresh', '')} />
+          <Button key="refresh" label={info?.source === 'drive' ? 'Sync' : 'Refresh library'} onPress={() => runKata($, 'kata-refresh', '')} />
         </Box>
         {waitingSection}
         {librarySection}

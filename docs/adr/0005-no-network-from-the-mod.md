@@ -14,3 +14,7 @@ The mod makes no network calls of its own and collects nothing. It reads the pag
 ## Consequences
 
 README's "What Kata runs, reads, writes and sends" and PRIVACY.md list every file, program and tool call, and change with the code. There is no remote log of runs: the journal stays in the project (ADR 0009).
+
+## Amended 2026-12-18
+
+For a Google Drive library (ADR 13), the mod reads the folder Google Drive for desktop keeps on this computer: local files, no network of its own. It reaches Drive through the connector only under the same rule as the page, when `tool.check` says the call needs no prompt.

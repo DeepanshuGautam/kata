@@ -96,6 +96,8 @@ export function engine(on: On, world: World, seen: Seen, env: Record<string, str
   const bundled = (path: string) => (path.endsWith('/library/default.json') && !world.files.has(path) ? { text: BUNDLED, mtimeMs: 1 } : undefined)
   on('fs.stat', (_, e) => {
     const f = world.files.get(e.path) ?? bundled(e.path)
+    // A folder is any path some file lives under.
+    if (!f && [...world.files.keys()].some(p => p.startsWith(`${e.path.replace(/\/$/, '')}/`))) return { value: { kind: 'dir', size: 0, mtimeMs: 0, isLink: false } }
     if (!f) throw new Error('ENOENT')
     return { value: { kind: 'file', size: f.text.length, mtimeMs: f.mtimeMs, isLink: false } }
   })
