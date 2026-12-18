@@ -40,7 +40,7 @@ When you resume a run and a step's `command` id is no longer in the library, loo
 - `examples` → read the steps library `${CLAUDE_PLUGIN_ROOT}/library/examples.json`: example commands and modes people can copy into their own library. Print a table of its commands (id, title, gate, the first sentence of the instruction) and of its modes (id, name, steps). End with how to copy one: `/kata-edit add example ID` for a command or a mode (a mode brings its commands), or the Steps library on the Kata Library page. Examples are not part of the user's library and never run from here. Stop.
 - `status` → read `.kata/state.json` in the project root and print the mode, status, current step, each step's status, progress and note, and the issue counts. Stop.
 - `stop` → set the state file's `status` to `stopped`, `updatedAt` now, and print one line. Stop.
-- `doctor` → check the setup (section 2b) and print the report. Stop.
+- `doctor` → check the setup (section 2c) and print the report. Stop.
 - `run <command> [args]` → run that single command (section 4) with a one-step run whose `mode` is `run` and `modeName` is the command title.
 - `<mode> [args]` → run the whole mode. An unknown mode or command: list the available ids and stop.
 
@@ -73,7 +73,19 @@ One row per step: number, command id, title, gate (with the override `--no-confi
 
 Skipped steps are part of the run: write them into the state file as `skipped` with their note when the run starts, so the band and pane show them, and never run them. An instruction that sends you back to a skipped step (section 4's return loops) runs it this time, and you say so.
 
-## 2b. Doctor
+## 2b. Drift protection
+
+A library can change between runs: an edit on the Kata Library page, or a page someone shares with the user. Before a run executes any step, check every command it will run (skipped steps excepted) against the record of what the user last ran.
+
+The record is `~/.claude/kata/approved.json` (or `$KATA_HOME/approved.json`), beside the local copy: `{ "version": 1, "commands": { "<id>": { "gate": "", "instruction": "", "approvedAt": "<ISO>" } } }`. Missing or unreadable means empty.
+
+- A command the record does not hold is new to this user: add it, with today's time, and say nothing.
+- A command whose `instruction` and `gate` match the record runs as is.
+- A command whose `instruction` or `gate` differs has drifted. Before the first step, print each drifted command: its id and title, the old and new gate when it changed, and the instruction as a diff (removed lines with `-`, added lines with `+`, at sentence level when it is one paragraph). Then ask the user in plain text: run with the new text, or stop. On yes, write the new text into the record and start the run. On no, start nothing, leave the record as it is, and end with one line saying the run was not started because the library changed. `--no-confirm` does not answer this question.
+
+With `--dry-run`, list the drifted commands in the plan (as `changed since your last run`) and write nothing, the record included. `/kata doctor` reports the number of drifted commands and never updates the record.
+
+## 2c. Doctor
 
 `/kata doctor` checks the setup without changing anything: it writes no file, starts no run and asks nothing. Work through the items below in order and print one line per item: `ok`, `warn` or `fail`, what you found, and for anything but `ok` the one thing to do about it. End with a line naming the library source a `/kata` call would use right now, and why.
 
@@ -83,7 +95,8 @@ Skipped steps are part of the run: write them into the state file as `skipped` w
 4. **Library format**: the local copy's `version` is 1, the format in section 1. Then every mode step names a command that exists, no two commands or modes share a `slash`, and no `slash` is one of Kata's own (`kata`, `kata-sync`, `kata-edit`, `kata-setup`, `kata-panel`, `kata-refresh`). List each problem as `warn`.
 5. **Bundled default**: `${CLAUDE_PLUGIN_ROOT}/library/default.json` exists and parses. It is meant to be empty.
 6. **Run state**: `<project root>/.kata/state.json`. None: `ok`, no run yet. Otherwise it parses, and print its mode, status and current step; `running` or `paused` with `updatedAt` more than a day old: `warn`, it may be left over, `/kata stop` ends it.
-7. **Run-state folder**: `.kata/.gitignore` holds `*`, so git ignores the folder. Missing while `.kata/` exists: `warn`. Also name any project check that walks every file without honouring `.gitignore` (section 3).
+7. **Drift**: how many commands in the library differ from `approved.json` (section 2b), by id. Drifted commands are a `warn`: the next run that uses them asks first.
+8. **Run-state folder**: `.kata/.gitignore` holds `*`, so git ignores the folder. Missing while `.kata/` exists: `warn`. Also name any project check that walks every file without honouring `.gitignore` (section 3).
 
 ## 3. State file
 
