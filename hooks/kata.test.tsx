@@ -52,6 +52,11 @@ test('the commit guard reads only the commit message, not commands chained after
   expect(await deny('git commit -F msg-trailer.txt')).toMatch(/kata/)
   expect(await deny('git commit --file=msg-clean.txt && grep -c Signed-off-by msg-clean.txt')).toBeUndefined()
   expect(await deny('git commit -m "feat: toy change" --trailer "Reviewed-by: Someone"')).toMatch(/kata/)
+  // A heredoc that only mentions a commit and a trailer belongs to a command that is not a commit.
+  expect(await deny(`python3 - <<'PY'\nprint("git commit -m x")\nprint("Co-Authored-By: x")\nPY`)).toBeUndefined()
+  expect(await deny(`GIT_AUTHOR_NAME=x git commit -m "feat: x" -m "Signed-off-by: x"`)).toMatch(/kata/)
+  expect(await deny(`env GIT_AUTHOR_NAME=x git commit -m "feat: x" -m "Signed-off-by: x"`)).toMatch(/kata/)
+  expect(await deny(`command git commit -m "feat: x" -m "Signed-off-by: x"`)).toMatch(/kata/)
   // Words that only look like separators stay inside the message.
   expect(await deny('git commit -m "feat: a; b && c | d" -m "Co-Authored-By: x"')).toMatch(/kata/)
 })

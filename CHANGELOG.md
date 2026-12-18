@@ -13,6 +13,7 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 - The example `read` and `verify` commands fit any repository: `read` takes the plan or issue from the arguments (a file, an issue number, a URL or text) and finds plans and tasks where CLAUDE.md says; `verify` runs the project's own checks (CLAUDE.md, else its task runner or manifest), set with the `checks` param. The README explains how CLAUDE.md, params and a project library fit a mode to a project.
 
 ### Added
+- Eval suite (`evals/`, `claude plugin eval`): a dry run writes nothing, a confirm gate stops before the next step, the commit guard refuses a trailer and none lands, and the review command records planted problems as issues. Each case sets up a scratch git project with a scaffold and grades the files the run leaves. `mise run eval:smoke` and `mise run eval` run them.
 - `mise run release X.Y.Z [--dry-run]` releases Kata in one step: checks the repository, runs the local CI, bumps the version, dates the CHANGELOG section with its compare link, commits, tags, pushes and publishes the GitHub release with the section as notes.
 - CONTRIBUTING.md, a code of conduct, issue templates (something is wrong, an idea) and a pull request template.
 - `docs/adr/`: twelve records of Kata's design decisions (commands first-class, gates, library sources, skill and mod split, no network from the mod, plain-text questions, run state in `.kata/`, drift record, parked runs and journal, schema version 2, local CI, empty public library).
@@ -30,6 +31,7 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 - The README explains the `.kata/` run-state folder and how a repository-wide check skips it; the runner says so once when it creates `.kata/` in a project whose checks walk every file.
 
 ### Fixed
+- The commit guard counts a command as a commit only when the command itself runs git commit; a heredoc for another program that merely mentions a commit and a trailer is no longer refused. Found while writing the evals.
 - The commit guard reads only the commit's own message (`-m`, a heredoc body, `--trailer`, or the `-F` file). A clean commit followed by a `grep` for trailer words in the same Bash call is no longer refused.
 
 ## [0.2.0] - 2026-11-19

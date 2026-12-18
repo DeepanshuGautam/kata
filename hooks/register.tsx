@@ -24,6 +24,8 @@ const parked = atom({ plugin: 'kata', key: 'parked' } as const, [] as KataParked
 
 const COMMIT = /\bgit\b[^|;&\n]*\bcommit\b/
 const TRAILER = /co-authored-by|generated[- ]with|generated-by|signed-off-by/i
+/** A simple command that is itself a commit: its first line runs git (after any VAR=value) with `commit`. Heredoc text that only mentions one does not count. */
+const COMMIT_HEAD = /^(?:(?:env|command)\s+)?(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*git\b[^|;&\n]*\bcommit\b/
 const SLASH = /^[a-z0-9][a-z0-9_-]{0,63}$/
 const OWN_COMMANDS = ['kata-panel', 'kata-refresh'] as const
 const RESERVED = new Set(['kata', 'kata-sync', 'kata-edit', 'kata-setup', ...OWN_COMMANDS])
@@ -165,7 +167,7 @@ function commitMessageFiles(commit: string): string[] {
  */
 async function commitCarriesTrailer($: EngineInterface, command: string): Promise<boolean> {
   for (const part of shellCommands(command)) {
-    if (!COMMIT.test(part)) continue
+    if (!COMMIT_HEAD.test(part.split('\n')[0] ?? '')) continue
     if (TRAILER.test(part) || /(?:^|\s)--trailer\b/.test(part)) return true
     for (const file of commitMessageFiles(part)) {
       const path = file.startsWith('/') ? file : `${await root($)}/${file}`

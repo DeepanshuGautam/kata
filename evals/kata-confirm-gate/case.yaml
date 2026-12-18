@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: kata-confirm-gate
+description: A confirm gate pauses the run after its step; the next step does not run until the person says so.
+tags: [smoke, gates]
+context:
+  scaffold_script: scaffold.sh

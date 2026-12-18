@@ -43,7 +43,7 @@ Kata runs instructions that a person wrote into a library. That makes the librar
 
 *Mitigations.*
 - The `commit` command's own instruction forbids trailers, so the guard is a second line, not the only one.
-- The guard reads only the commit's own message (`-m`, a heredoc body, `--trailer`, the `-F` file), so it does not refuse clean commits and get turned off out of frustration.
+- The guard reads only the commit's own message (`-m`, a heredoc body, `--trailer`, the `-F` file), and counts a command as a commit only when it runs git commit itself (after `env`, `command` or `NAME=value`), so it does not refuse clean commits, or scripts that merely mention one, and get turned off out of frustration.
 - `blockTrailers: always` applies it outside runs too. A trailer that slipped through is fixed with `git commit --amend` before pushing.
 - Every other mod hook also fails open: a broken band or pane leaves Claude Code's own behaviour in place.
 

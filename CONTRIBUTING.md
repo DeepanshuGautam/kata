@@ -24,6 +24,8 @@ claude --plugin-dir .        # a session with your checkout loaded, in any sandb
 mise run ci          # validate --strict, library schemas, the embedded steps library, the tests
 ```
 
+For a change to how runs behave (the runner, gates, the guard), also run `mise run eval:smoke` (or `mise run eval` for the full suite): `claude plugin eval` cases in `evals/` that set up a scratch project, run Kata in a real session and check the files it leaves. They use the model and cost a little.
+
 GitHub Actions minutes are not available for every push, so the workflow runs only when started by hand. Run `mise run ci` before you open a pull request and paste its result under Testing.
 
 - **The mod** (`hooks/register.tsx`, `types/`): add or change a test in `hooks/*.test.tsx` (`claude plugin test .`). Type-check it too: see `.claude/CLAUDE.md`.
