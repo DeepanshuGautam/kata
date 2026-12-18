@@ -5,6 +5,7 @@ Kata is a Claude Code plugin. It has no server and no account, collects nothing,
 ## What stays on your machine
 
 - **Your library:** the commands and modes you write, in `~/.claude/kata/library.json` (or `$KATA_HOME/library.json`).
+- **What you last ran:** each command's instruction and gate as of your last run, in `approved.json` beside the library, so Kata can show you what changed since (drift protection).
 - **Run state:** the current run's steps, notes and issues, in `<project>/.kata/state.json`, which git ignores.
 
 They stay until you delete them.

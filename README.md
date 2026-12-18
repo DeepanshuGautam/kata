@@ -151,6 +151,8 @@ Edits on the page reach your terminal sessions when a session starts, every ten 
 
 Share the page with your team, and everyone with the plugin runs the same steps. Only people with edit access can change it.
 
+**Drift protection.** Kata keeps what each command said when you last ran it in `approved.json`, beside the local copy. When a command's instruction or gate has changed since, on the page or anywhere else, the next run shows you the difference and asks before it starts, so a shared library can't quietly change what Claude does. Commands you change with `/kata-edit` are recorded as you write them. `/kata doctor` lists any that changed.
+
 ### Settings (`/config` → Kata)
 
 | Setting | Default | Meaning |
@@ -264,7 +266,7 @@ Commands report progress in a generic way, so your own commands light up the sam
 Kata has no server, collects nothing and sends no telemetry. The hooks module (`hooks/register.tsx`) is plain TypeScript, and so is everything else; nothing is compiled or minified.
 
 - **Reads:** the run state file `<project>/.kata/state.json`, which the `/kata` skill writes; the local library copy `~/.claude/kata/library.json` (or `$KATA_HOME/library.json`); the bundled `library/default.json`, which is empty; and, while the commit guard is on, the message file a `git commit -F` names.
-- **Writes:** only the local library copy, when it pulls your Kata Library page. The `/kata` skill writes the run state file through Claude's own tools.
+- **Writes:** only the local library copy, when it pulls your Kata Library page. The `/kata` skill writes the run state file and `approved.json` (each command as last run, for drift protection) through Claude's own tools.
 - **Reads your Kata Library page** on claude.ai through Claude Code's own `ArtifactData` tool, when you set its address in `/config`: at session start, every ten minutes and on `/kata-refresh`. It never asks for permission to do this. If the tool isn't available, or using it would ask, it uses the local copy instead.
 - **Runs** `git branch --show-current` (and `git rev-parse --short HEAD` on a detached head) in your project, to show the branch. Nothing else.
 - **Adds to Claude's context** one short section with your Kata settings and the ids of your commands and modes, so Claude doesn't have to ask for them.
