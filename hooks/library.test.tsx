@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { CACHE, PR_LIBRARY, engine, library, newSeen, newWorld, setFile, start, typed } from './engine.testkit'
+import { CACHE, PR_LIBRARY, ROOT, engine, library, newSeen, newWorld, setFile, start, typed } from './engine.testkit'
 import type { Command, Mode } from './engine.testkit'
 
 const REVIEW: Command = { title: 'Full self-review', slash: 'kata-review', gate: 'continue', instruction: 'Review.' }
@@ -17,6 +17,29 @@ test('every command and mode with a slash name becomes a slash command', async (
 
   expect(seen.registered).toEqual(expect.arrayContaining(['kata-panel', 'kata-refresh', 'kata-review', 'docs', 'ship']))
   expect(seen.registered).not.toContain('plain')
+})
+
+test("a project's .claude/kata/library.json overrides the user's library by id and adds its own", async ($, on) => {
+  const world = newWorld()
+  setFile(world, CACHE, library({ review: REVIEW, docs: DOCS }, { ship: SHIP }))
+  // The project runs its own docs step under another slash name, and brings a mode only it has.
+  setFile(world, `${ROOT}/.claude/kata/library.json`, library(
+    { docs: { ...DOCS, slash: 'project-docs', instruction: 'Write the project docs.' } },
+    { release: { name: 'Release', slash: 'release', steps: ['review', 'docs'] } },
+  ))
+  const seen = newSeen()
+  engine(on, world, seen)
+  on('prompt.compose', () => ({ sections: [] }))
+  await start($)
+
+  expect(seen.registered).toEqual(expect.arrayContaining(['kata-review', 'project-docs', 'ship', 'release']))
+  expect(seen.registered).not.toContain('docs')
+  const run = await $.command.run(typed('release', 'v3'))
+  expect(run.text).toContain('release v3')
+  const composed = await $.prompt.compose({ model: 'm', promptModel: 'm', surfaces: ['terminal'], tools: [], outputStyle: null, traits: [] })
+  const config = composed.sections.find(s => s.id === 'kata:config')?.text ?? ''
+  expect(config).toContain("+ 2 from the project's .claude/kata/library.json")
+  expect(config).toContain('modes release, ship')
 })
 
 test('a step command runs /kata run with its arguments, a mode command runs /kata with the mode', async ($, on) => {
