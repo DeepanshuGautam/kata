@@ -17,7 +17,7 @@ description = "Copy the media (docs/media, and the website's copies) into gautam
 run = "node tools/media/export.mjs"
 
 [tasks.ci]
-description = "The CI checks, run locally (GitHub Actions runs them only when started by hand): validate, library schema, embedded Steps library, tests"
+description = "The CI checks, run locally (GitHub Actions runs them only when started by hand): validate, library schemas, embedded Steps library, the mod's tests, the scripts' tests, and the type-check when Claude Code's declarations are on this machine"
 run = [
   "claude plugin validate . --strict",
   "npx --yes -p ajv-cli@5.0.0 -p ajv-formats@3.0.1 ajv validate --spec=draft2020 -c ajv-formats -s schemas/library.schema.json -d library/default.json",
@@ -25,7 +25,13 @@ run = [
   "npx --yes -p ajv-cli@5.0.0 -p ajv-formats@3.0.1 ajv validate --spec=draft2020 -c ajv-formats -s schemas/library.schema.json -d schemas/samples/library-v2.json",
   "node scripts/embed-examples.mjs --check",
   "claude plugin test .",
+  "node --test scripts/typecheck.test.mjs",
+  "node scripts/typecheck.mjs --if-available",
 ]
+
+[tasks.typecheck]
+description = "Type-check the mod against the installed Claude Code's declarations (fails when none are on this machine; it says how to get them)"
+run = "node scripts/typecheck.mjs"
 
 [tasks.release]
 description = "Release Kata: mise run release X.Y.Z [--dry-run]. Checks, local CI, version bump, CHANGELOG section, commit, tag, push and the GitHub release"
@@ -33,7 +39,7 @@ run = "node scripts/release.mjs"
 
 [tasks."eval:smoke"]
 description = "Run the eval cases tagged smoke once each (dry run, confirm gate, commit guard); it uses the model, so it costs a little"
-run = 'claude plugin eval . --tag smoke --runs 1 --ablation none --scaffold --trust-plugin --no-publish --allow-tools Write Edit "Bash(git *)" "Bash(mkdir *)" "Bash(printenv *)" "Bash(date *)"'
+run = 'claude plugin eval . --tag smoke --runs 1 --ablation none --max-cost-usd 2 --scaffold --trust-plugin --no-publish --allow-tools Write Edit "Bash(git *)" "Bash(mkdir *)" "Bash(printenv *)" "Bash(date *)"'
 
 [tasks.eval]
 description = "Run every eval case three times (the full suite; a few dollars of model use)"

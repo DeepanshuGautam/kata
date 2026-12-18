@@ -52,7 +52,7 @@ if (!manifestText.includes(`"version": "${version}"`)) fail('could not find the 
 
 console.log(`Kata ${current} → ${version} (${tag}), ${date}`)
 console.log(`  ${notes.split('\n').filter(l => l.startsWith('- ')).length} CHANGELOG entries become the release notes`)
-console.log('  1. mise run ci')
+console.log('  1. mise run typecheck (required) and mise run ci')
 console.log(`  2. plugin.json version ${version}; CHANGELOG section [${version}] - ${date} and its compare link`)
 console.log(`  3. commit "chore(release): kata ${version}", tag ${tag} (claude plugin tag), push main and the tag`)
 console.log(`  4. GitHub release "Kata ${version}" with the section as notes`)
@@ -63,6 +63,7 @@ if (dryRun) {
 
 // ----- release ------------------------------------------------------------------------------------
 const step = (cmd, ...rest) => { const r = spawnSync(cmd, rest, { cwd: ROOT, stdio: 'inherit' }); if (r.status !== 0) fail(`${cmd} ${rest.join(' ')} failed`) }
+step('mise', 'run', 'typecheck') // strict here: a release is never cut without the type-check
 step('mise', 'run', 'ci')
 writeFileSync(MANIFEST, manifestText)
 writeFileSync(CHANGELOG, withLinks)

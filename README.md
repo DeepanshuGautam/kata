@@ -343,11 +343,11 @@ It never changes Claude's permission settings. The instructions Claude follows c
 
 ```
 claude --plugin-dir .            load this checkout in a session
-mise run ci                      the CI checks: validate, library schema, embedded steps library, tests
+mise run ci                      the CI checks: validate, library schemas, embedded steps library, tests, and the type-check when it can
 mise run eval:smoke              the behaviour evals, once each: dry run, confirm gate, commit guard (uses the model)
 mise run eval                    every eval case, three runs each, review included
 claude plugin test .             the mod's tests (hooks/*.test.tsx)
-tsc -p .                         type-check, once the engine has written .claude-plugin/types/
+mise run typecheck               type-check the mod against the installed Claude Code's declarations
 ```
 
 The GitHub workflow runs only when started by hand; run `mise run ci` before a merge or a release. `mise run release X.Y.Z --dry-run` shows what a release would do; without `--dry-run` it bumps the version, dates the CHANGELOG section, tags, pushes and publishes the GitHub release. The design decisions behind Kata, and why, are in [docs/adr](docs/adr/README.md).

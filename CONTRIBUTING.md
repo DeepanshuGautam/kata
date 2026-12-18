@@ -28,7 +28,7 @@ For a change to how runs behave (the runner, gates, the guard), also run `mise r
 
 GitHub Actions minutes are not available for every push, so the workflow runs only when started by hand. Run `mise run ci` before you open a pull request and paste its result under Testing.
 
-- **The mod** (`hooks/register.tsx`, `types/`): add or change a test in `hooks/*.test.tsx` (`claude plugin test .`). Type-check it too: see `.claude/CLAUDE.md`.
+- **The mod** (`hooks/register.tsx`, `types/`): add or change a test in `hooks/*.test.tsx` (`claude plugin test .`). Type-check it with `mise run typecheck`, which uses the installed Claude Code's declarations and says how to get them when your machine has none.
 - **The skills** (`skills/*/SKILL.md`): they are instructions for Claude, written in the second person, one procedure per section, with plain-text questions. Try the change in a session with `--plugin-dir`, or headless with `claude -p`, and say what you ran.
 - **The library format** (`schemas/library.schema.json`): keep version 1 valid; `schemas/samples/library-v2.json` should use every field.
 - **The steps library** (`library/examples.json`): run `node scripts/embed-examples.mjs` so the Kata Library page carries the change.

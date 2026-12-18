@@ -1,25 +1,33 @@
 name: CI
 
-# Runs only when started by hand (Actions minutes are not available for every push).
+# Runs only when started by hand (Actions minutes are not available for every push; ADR 0011).
 # The same checks run locally with `mise run ci`; run it before merging or releasing.
+# Start it with "evals" ticked to also run the smoke evals; that needs an ANTHROPIC_API_KEY
+# repository secret holding a Console API key, and uses the model (capped at $2).
 on:
   workflow_dispatch:
+    inputs:
+      evals:
+        description: Also run the smoke evals (needs the ANTHROPIC_API_KEY secret; uses the model)
+        type: boolean
+        default: false
 
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - name: Install Claude Code
-        run: npm install -g @anthropic-ai/claude-code
+        run: npm install -g @anthropic-ai/claude-code && claude --version
       - name: Validate plugin and marketplace
         run: claude plugin validate . --strict
       - name: Validate library files against the schema
         run: |
-          npm install -g ajv-cli ajv-formats
+          npm install -g ajv-cli@5.0.0 ajv-formats@3.0.1
           ajv validate --spec=draft2020 -c ajv-formats -s schemas/library.schema.json -d library/default.json
           ajv validate --spec=draft2020 -c ajv-formats -s schemas/library.schema.json -d library/examples.json
           ajv validate --spec=draft2020 -c ajv-formats -s schemas/library.schema.json -d schemas/samples/library-v2.json
@@ -27,3 +35,44 @@ jobs:
         run: node scripts/embed-examples.mjs --check
       - name: Plugin tests
         run: claude plugin test .
+      - name: Script tests
+        run: node --test scripts/typecheck.test.mjs
+      - name: Type-check (skipped when the runner has no Claude Code declarations)
+        run: node scripts/typecheck.mjs --if-available
+
+  evals:
+    if: ${{ inputs.evals }}
+    needs: validate
+    # 22.04: bubblewrap, which sandboxes the evals' shell tools, runs there without lifting AppArmor's
+    # restriction on unprivileged user namespaces that 24.04 applies.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - name: Need the API key
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::Add an ANTHROPIC_API_KEY repository secret (a Console API key) to run the evals."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Claude Code and the eval sandbox
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q bubblewrap socat
+          npm install -g @anthropic-ai/claude-code && claude --version
+      - name: Smoke evals
+        run: >
+          claude plugin eval . --tag smoke --runs 1 --ablation none --max-cost-usd 2
+          --scaffold --trust-plugin --no-publish
+          --allow-tools Write Edit "Bash(git *)" "Bash(mkdir *)" "Bash(printenv *)" "Bash(date *)"
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          path: evals/results/
+          if-no-files-found: ignore
