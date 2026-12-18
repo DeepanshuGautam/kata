@@ -5,7 +5,7 @@
       "title": "Read the plan",
       "slash": "kata-read",
       "gate": "continue",
-      "instruction": "Read, in this order, before writing any code: CLAUDE.md at the repository root; the implementation plan for this release (Spec/plans/<release>.md when the repo has it, otherwise the plan note the user named); the open tasks of the matching project in the Obsidian vault when a vault path is configured in CLAUDE.md; any acceptance criteria for the scope given in the arguments. Then write a scope statement into the Kata state file: the PR's goal in one sentence, the files you expect to touch, the acceptance criteria as a checklist, and what is explicitly out of scope. Print the scope statement to the user. Do not write code in this step."
+      "instruction": "Read, in this order, before writing any code: the repository's CLAUDE.md (or AGENTS.md, CONTRIBUTING.md and the README when there is none); the plan or issue the arguments name, which may be a file, an issue or pull request number (gh issue view), a URL, or the description itself; and, when CLAUDE.md says where plans or tasks live (a docs folder, a tracker, a notes vault), the plan and open tasks for this scope there. Then write a scope statement into the Kata state file: the pull request's goal in one sentence, the files you expect to touch, the acceptance criteria as a checklist, and what is explicitly out of scope. Print the scope statement to the user. When the arguments leave the goal unclear, ask in plain text before writing it. Do not write code in this step."
     },
     "implement": {
       "title": "Implement the scope",
@@ -29,7 +29,13 @@
       "title": "Lint, tests, architecture check",
       "slash": "kata-verify",
       "gate": "stop-on-fail",
-      "instruction": "Run the project's checks. With a mise.toml present run `mise run lint`, `mise run test` and `mise run arch:check` (skip a task that does not exist and say so). Without mise, run the equivalents named in CLAUDE.md or the project's standard tooling. Keep the step's activity on the check that is running and its progress at checks passed out of checks run. Add each failure you cannot fix at once to the issues list. Fix failures and rerun until everything passes. Do not continue to the next step while any check fails; if a failure cannot be fixed inside the scope, stop and report it to the user with the output."
+      "instruction": "Run the project's checks: {{param.checks}}. Find the project's own commands from CLAUDE.md first, then its task runner or manifest (mise.toml, package.json scripts, Makefile, justfile, pyproject.toml, Cargo.toml, go.mod, Gradle or Xcode schemes), and say in one line which ones you are running and why. Skip a check the project does not have and say so. Keep the step's activity on the check that is running and its progress at checks passed out of checks run. Add each failure you cannot fix at once to the issues list. Fix failures and rerun until everything passes. Do not continue to the next step while any check fails; if a failure cannot be fixed inside the scope, or the checks cannot run on this machine, stop and report it to the user with the output.",
+      "params": {
+        "checks": {
+          "default": "the checks CLAUDE.md names, else the project's own lint, test and build commands",
+          "description": "What to run, such as `mise run ci` or `npm run lint && npm test`"
+        }
+      }
     },
     "commit": {
       "title": "Commit without trailers",
