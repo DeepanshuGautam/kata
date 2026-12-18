@@ -412,6 +412,28 @@ test('/kata-panel opens the pane and reports the headline', async ($, on) => {
 
 // ----- prompt section ------------------------------------------------------------------------
 
+test('kata:config gives a Drive library its folder id, local path, label and the snapshot tool', { options: { source: 'drive', driveFolder: 'https://drive.google.com/drive/u/0/folders/1AbC-dEf_GhIjKlMnOp?resourcekey=x', driveLabel: 'studio-mac' } }, async ($, on) => {
+  engine(on, newWorld(), newSeen(), { KATA_DRIVE_PATH: '/drive/Kata Library' })
+  on('prompt.compose', () => ({ sections: [] }))
+  await start($)
+  const result = await $.prompt.compose({ model: 'm', promptModel: 'm', surfaces: ['terminal'], tools: [], outputStyle: null, traits: [] })
+  const text = result.sections.find(s => s.id === 'kata:config')?.text ?? ''
+  expect(text).toContain('- library source: drive')
+  expect(text).toContain('(folder id: 1AbC-dEf_GhIjKlMnOp)')
+  expect(text).toContain('- Google Drive folder on this computer: /drive/Kata Library')
+  expect(text).toContain('- label on saves: studio-mac')
+  expect(text).toMatch(/- Drive snapshot tool: node .*\/scripts\/drive-snapshot\.mjs/)
+  expect(text).not.toContain('warning')
+})
+
+test('a Drive source with no folder warns and points to /kata-setup --drive', { options: { source: 'drive' } }, async ($, on) => {
+  engine(on, newWorld(), newSeen())
+  on('prompt.compose', () => ({ sections: [] }))
+  await start($)
+  const result = await $.prompt.compose({ model: 'm', promptModel: 'm', surfaces: ['terminal'], tools: [], outputStyle: null, traits: [] })
+  expect(result.sections.find(s => s.id === 'kata:config')?.text).toContain('point to /kata-setup --drive')
+})
+
 test('prompt.compose appends kata:config with the source, URL and library', { options: { source: 'local', artifactUrl: 'https://claude.ai/artifact/abc' } }, async ($, on) => {
   const world = newWorld()
   setFile(world, CACHE, PR_LIBRARY)
