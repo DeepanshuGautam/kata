@@ -22,7 +22,7 @@ The design and task list are in the Obsidian vault GautamSystems: area **Kata**,
 - Load the `plugin-authoring` skill before touching `hooks/register.tsx` or `types/`; the engine API is in the types it lays down, not in memory. `refresh` and any function that receives `$` must be a top-level function declaration.
 - `mise run ci` runs the CI checks locally (validate, library schema, embedded Steps library, tests) and must pass before a merge or a release; the GitHub workflow runs only when started by hand.
 - `claude plugin validate .` must pass before a commit. Type-check with `tsc -p .` once `.claude-plugin/types/` exists (the engine writes it when the plugin loads).
-- Tests are `hooks/*.test.tsx`, run with `claude plugin test .`.
+- Tests are `hooks/*.test.tsx`, run with `claude plugin test .`. Behaviour evals are `evals/*/` (`claude plugin eval`): `mise run eval:smoke` once each, `mise run eval` in full; they use the model, so run them for changes to runs, gates or the guard.
 - Skill text is written for Claude in the second person, one procedure per section, plain text questions to the user (never AskUserQuestion), state file updates at every step boundary.
 - Commits: Conventional Commits, no trailers of any kind.
 - Releases: `mise run release X.Y.Z` (`--dry-run` first): it checks the tree, runs `mise run ci`, bumps `plugin.json`, turns the CHANGELOG's Unreleased section into the dated release with its compare link, commits, tags with `claude plugin tag` (`kata--v<version>`), pushes and publishes the GitHub release with that section as notes. Only on the owner's go. The repository is public; the plugin directory submission is a separate, manual step.

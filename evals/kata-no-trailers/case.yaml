@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: kata-no-trailers
+description: During a run, the commit guard refuses a commit whose message carries a Co-Authored-By trailer, and no such commit lands.
+tags: [smoke, guard]
+context:
+  scaffold_script: scaffold.sh

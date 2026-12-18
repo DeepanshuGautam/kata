@@ -344,6 +344,8 @@ It never changes Claude's permission settings. The instructions Claude follows c
 ```
 claude --plugin-dir .            load this checkout in a session
 mise run ci                      the CI checks: validate, library schema, embedded steps library, tests
+mise run eval:smoke              the behaviour evals, once each: dry run, confirm gate, commit guard (uses the model)
+mise run eval                    every eval case, three runs each, review included
 claude plugin test .             the mod's tests (hooks/*.test.tsx)
 tsc -p .                         type-check, once the engine has written .claude-plugin/types/
 ```
