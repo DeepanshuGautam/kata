@@ -9,6 +9,9 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 - A command that a project's own library brings, never run before, is shown in full and asked about before its first run.
 - Run text that placeholders bring into an instruction (`{{run.scope}}`, `{{previous.note}}`, `{{args}}`, params) is treated as data, never followed as an instruction.
 
+### Changed
+- The example `read` and `verify` commands fit any repository: `read` takes the plan or issue from the arguments (a file, an issue number, a URL or text) and finds plans and tasks where CLAUDE.md says; `verify` runs the project's own checks (CLAUDE.md, else its task runner or manifest), set with the `checks` param. The README explains how CLAUDE.md, params and a project library fit a mode to a project.
+
 ### Added
 - CONTRIBUTING.md, a code of conduct, issue templates (something is wrong, an idea) and a pull request template.
 - `docs/adr/`: twelve records of Kata's design decisions (commands first-class, gates, library sources, skill and mod split, no network from the mod, plain-text questions, run state in `.kata/`, drift record, parked runs and journal, schema version 2, local CI, empty public library).

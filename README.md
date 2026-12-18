@@ -111,11 +111,11 @@ This is the workflow Kata was built for, and it ships in the **steps library** (
 
 | Step | Command | Slash | Gate | What Claude does |
 |---|---|---|---|---|
-| 1 | `read` | `/kata-read` | continue | Reads CLAUDE.md, the plan and the open tasks, then writes a scope statement with acceptance criteria |
+| 1 | `read` | `/kata-read` | continue | Reads CLAUDE.md, the plan or issue you name (a file, an issue number, a URL or plain text) and any tasks CLAUDE.md points to, then writes a scope statement with acceptance criteria |
 | 2 | `implement` | `/kata-implement` | continue | Implements only the scope, with tests, and asks before touching anything outside it |
 | 3 | `review` | `/kata-review` | continue | Reviews the whole diff itself and records every issue with severity, file and line |
 | 4 | `fix` | `/kata-fix` | confirm | Fixes each open issue, counting fixed out of found, and asks you in plain text when a decision is needed |
-| 5 | `verify` | `/kata-verify` | stop-on-fail | Runs lint, tests and the architecture check until they pass, or stops the run |
+| 5 | `verify` | `/kata-verify` | stop-on-fail | Runs the project's own checks (from CLAUDE.md, else its task runner or manifest) until they pass, or stops the run. Set them with `--param checks="npm test"` |
 | 6 | `commit` | `/kata-commit` | continue | Commits only the scoped files, Conventional Commits, no trailers |
 | 7 | `acceptance` | `/kata-acceptance` | continue | Checks every criterion with evidence and loops back to implement for anything unmet |
 | 8 | `pr` | `/kata-pr` | continue | Opens the pull request with Summary, Description, Testing and Checklist |
@@ -146,6 +146,14 @@ While it runs, the band counts the findings (`◆ 2 major · 1 minor · 3 nits`)
 | 10 | `merge` | `/kata-merge` | confirm | Merges on green with a clean merge state, then pulls the base branch. When the change touches a carve-out (`{{param.carveouts}}`: user-facing text, secrets, migrations, licences, workflows) it stops for a person's review instead |
 
 Both commands take params, so a project can set its own wait or carve-outs: `--param wait=45`, or a step's `params` in its own copy of the mode.
+
+#### Fitting a mode to your project
+
+The examples are written to work in any repository. Three ways to tune one, from lightest to heaviest:
+
+1. **CLAUDE.md wins.** The runner follows your project's CLAUDE.md over a library instruction and says so. Write "Checks: `mise run ci`", "Plans live in `docs/plans/`" or "Close the tracked task on merge" there, and every command picks it up.
+2. **Params.** `verify` takes `checks`, `ci` takes `wait`, `merge` takes `carveouts`: set them for one run (`--param checks="pnpm test"`) or on a step of your copy of the mode.
+3. **A project library.** Commit `.claude/kata/library.json` with your own `verify` (or any command or mode), and it replaces yours by id in that repository only.
 
 Build your own the same way: a docs pass, a release, a migration, a bug triage. Each command is one instruction written as an order, and each mode is the order you run them in.
 
