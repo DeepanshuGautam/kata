@@ -5,6 +5,7 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
+- The pane opens on its own when a run starts, beside the chat where the terminal is wide enough (Claude Code places a pane nobody asked for only there). The new `autoPanel` setting, "Open the pane when a run starts", turns it off.
 - The README explains the `.kata/` run-state folder and how a repository-wide check skips it; the runner says so once when it creates `.kata/` in a project whose checks walk every file.
 
 ### Fixed
