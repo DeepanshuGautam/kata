@@ -1,7 +1,7 @@
 ---
 name: kata
-description: Run a Kata mode (an ordered sequence of commands) or a single Kata command in this project, with live progress in the band, status line and pane. Use for /kata followed by a mode id and its arguments (with optional flags --dry-run, --from, --only, --skip, --no-confirm), /kata run followed by a command id, /kata modes, /kata commands, /kata examples, /kata status, /kata stop.
-argument-hint: "MODE [args] [--dry-run] [--from STEP] [--only STEPS] [--skip STEPS] [--no-confirm] | run COMMAND [args] | modes | commands | examples | status | stop"
+description: Run a Kata mode (an ordered sequence of commands) or a single Kata command in this project, with live progress in the band, status line and pane. Use for /kata followed by a mode id and its arguments (with optional flags --dry-run, --from, --only, --skip, --no-confirm), /kata run followed by a command id, /kata modes, /kata commands, /kata examples, /kata status, /kata stop, /kata doctor.
+argument-hint: "MODE [args] [--dry-run] [--from STEP] [--only STEPS] [--skip STEPS] [--no-confirm] | run COMMAND [args] | modes | commands | examples | status | stop | doctor"
 ---
 
 # Kata runner
@@ -40,6 +40,7 @@ When you resume a run and a step's `command` id is no longer in the library, loo
 - `examples` → read the steps library `${CLAUDE_PLUGIN_ROOT}/library/examples.json`: example commands and modes people can copy into their own library. Print a table of its commands (id, title, gate, the first sentence of the instruction) and of its modes (id, name, steps). End with how to copy one: `/kata-edit add example ID` for a command or a mode (a mode brings its commands), or the Steps library on the Kata Library page. Examples are not part of the user's library and never run from here. Stop.
 - `status` → read `.kata/state.json` in the project root and print the mode, status, current step, each step's status, progress and note, and the issue counts. Stop.
 - `stop` → set the state file's `status` to `stopped`, `updatedAt` now, and print one line. Stop.
+- `doctor` → check the setup (section 2b) and print the report. Stop.
 - `run <command> [args]` → run that single command (section 4) with a one-step run whose `mode` is `run` and `modeName` is the command title.
 - `<mode> [args]` → run the whole mode. An unknown mode or command: list the available ids and stop.
 
@@ -71,6 +72,18 @@ Kata ▸ <mode> · plan · <args>
 One row per step: number, command id, title, gate (with the override `--no-confirm` makes), and `run` or `skipped (reason)`. End a dry run with one line saying nothing was run or written, and the command that runs it for real.
 
 Skipped steps are part of the run: write them into the state file as `skipped` with their note when the run starts, so the band and pane show them, and never run them. An instruction that sends you back to a skipped step (section 4's return loops) runs it this time, and you say so.
+
+## 2b. Doctor
+
+`/kata doctor` checks the setup without changing anything: it writes no file, starts no run and asks nothing. Work through the items below in order and print one line per item: `ok`, `warn` or `fail`, what you found, and for anything but `ok` the one thing to do about it. End with a line naming the library source a `/kata` call would use right now, and why.
+
+1. **Configuration**: the `kata:config` section in your context. Name the library source and the artifact URL. No section at all: `warn`, the Kata mod is not loaded in this session (runs still work, without the band, pane, slash commands or commit guard). Source `artifact` with no URL: `fail`, run `/kata-setup`.
+2. **Kata Library page**: when the source is `artifact` with a URL, load `ArtifactData` (ToolSearch `select:ArtifactData` when deferred) and `list` the `modes` collection with `query.limit` 1. Report reachable with the count it shows, or the error. Not reachable: `warn` when the local copy below is usable, since runs fall back to it; otherwise `fail`. Not available as a tool: `warn`, runs use the local copy.
+3. **Local copy**: `~/.claude/kata/library.json` (or `$KATA_HOME/library.json`; check `printenv KATA_HOME`). Report whether it exists, parses as JSON, and how many commands and modes it holds, and its modified time. Missing with the source `local`: `fail`, run `/kata-edit new command` or `/kata-sync`.
+4. **Library format**: the local copy's `version` is 1, the format in section 1. Then every mode step names a command that exists, no two commands or modes share a `slash`, and no `slash` is one of Kata's own (`kata`, `kata-sync`, `kata-edit`, `kata-setup`, `kata-panel`, `kata-refresh`). List each problem as `warn`.
+5. **Bundled default**: `${CLAUDE_PLUGIN_ROOT}/library/default.json` exists and parses. It is meant to be empty.
+6. **Run state**: `<project root>/.kata/state.json`. None: `ok`, no run yet. Otherwise it parses, and print its mode, status and current step; `running` or `paused` with `updatedAt` more than a day old: `warn`, it may be left over, `/kata stop` ends it.
+7. **Run-state folder**: `.kata/.gitignore` holds `*`, so git ignores the folder. Missing while `.kata/` exists: `warn`. Also name any project check that walks every file without honouring `.gitignore` (section 3).
 
 ## 3. State file
 
