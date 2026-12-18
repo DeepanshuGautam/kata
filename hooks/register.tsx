@@ -526,10 +526,88 @@ async function sha256(text: string): Promise<string> {
  * older than the base; a read that fails is tried again on the next tick, and a snapshot that fails its checks
  * twice is passed over for the one before. Writes library.json and drive-base.json as the skills do.
  */
-async function pullDrive($: EngineInterface, folder: string, label: string): Promise<'pulled' | 'unchanged' | 'waiting' | string> {
+async function pullDrive($: EngineInterface, folder: string, label: string): Promise<DriveOutcome> {
   const entries = await $.fs.list(folder).catch(() => undefined)
   if (!entries) return 'the Google Drive folder on this computer cannot be read'
-  const names = entries.filter(e => e.kind === 'file' && e.size > 0 && parseName(e.name)).map(e => e.name).sort().reverse()
+  const names = entries.filter(e => e.kind === 'file' && e.size > 0 && parseName(e.name)).map(e => e.name)
+  return adoptNewest($, names, name => $.fs.read(`${folder}/${name}`).catch(() => undefined), label)
+}
+
+type DriveOutcome = 'pulled' | 'unchanged' | 'waiting' | string
+
+/** The Google Drive connector's name as /mcp lists it, and the two tools the mod may call. */
+const DRIVE_SERVER = 'claude_ai_Google_Drive'
+const DRIVE_TOOLS = ['search_files', 'download_file_content'] as const
+let lastDrivePull = 0
+
+/** The JSON a tool result carries: its structured result, else a text block that parses. */
+function resultJson(result: { content?: { type: string; text?: string }[]; structuredContent?: unknown }): unknown {
+  if (result.structuredContent && typeof result.structuredContent === 'object') return result.structuredContent
+  for (const block of result.content ?? []) {
+    if (block.type === 'text' && typeof block.text === 'string') {
+      try { return JSON.parse(block.text) } catch { /* not JSON */ }
+    }
+  }
+  return undefined
+}
+
+const fromBase64 = (b64: string): string => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s+/g, '')), c => c.charCodeAt(0)))
+
+/** A downloaded file's text from download_file_content's blocks, whichever form they take; undefined when none reads. */
+function downloadedText(result: { content?: Record<string, unknown>[] }): string | undefined {
+  const tryText = (t: unknown): string | undefined => {
+    if (typeof t !== 'string' || !t.trim()) return undefined
+    const s = t.trim()
+    if (s.startsWith('{')) {
+      try {
+        const doc = JSON.parse(s) as Record<string, unknown>
+        if (doc.kata === 'library-snapshot') return s
+        if (typeof doc.content === 'string') return tryText(doc.content) ?? tryText(fromBase64(doc.content))
+      } catch { /* not JSON */ }
+      return undefined
+    }
+    try { return tryText(fromBase64(s)) } catch { return undefined }
+  }
+  for (const block of result.content ?? []) {
+    const resource = (block.resource ?? block) as Record<string, unknown>
+    if (typeof resource.blob === 'string') { const t = tryText(fromBase64(resource.blob)); if (t) return t }
+    const t = tryText(resource.text) ?? tryText(block.text)
+    if (t) return t
+  }
+  return undefined
+}
+
+/**
+ * Picks up the newest snapshot through the Google Drive connector, only when this session's permissions let
+ * both tools run without asking (ADR 5); the call then goes through the engine's MCP client, which asks nothing.
+ */
+async function pullDriveConnector($: EngineInterface, folderId: string, label: string): Promise<DriveOutcome> {
+  lastDrivePull = Date.now()
+  const listed = new Set((await $.tool.list().catch(() => [])).map(t => t.name))
+  const search = { query: `parentId = '${folderId}' and trashed = false and title contains 'kata-library'`, orderBy: 'modifiedTime desc', excludeContentSnippets: true, pageSize: 100 }
+  for (const tool of DRIVE_TOOLS) {
+    const name = `mcp__${DRIVE_SERVER}__${tool}`
+    if (!listed.has(name)) return 'the Google Drive connector is not connected in this session'
+    const verdict = await $.tool.check({ tool: name, input: tool === 'search_files' ? search : { fileId: 'x' } } as never).catch(() => undefined)
+    if (!verdict || verdict.decision !== 'allow') return 'reading Google Drive would ask for permission'
+  }
+  const found = await $.mcp.call(DRIVE_SERVER, 'search_files', search).catch(() => undefined)
+  if (!found || found.isError) return 'the Google Drive folder could not be listed'
+  const files = ((resultJson(found) as { files?: { id?: string; title?: string }[] } | undefined)?.files ?? []).filter(f => f.id && f.title && parseName(f.title))
+  const ids = new Map(files.map(f => [f.title as string, f.id as string]))
+  return adoptNewest($, [...ids.keys()], async name => {
+    const got = await $.mcp.call(DRIVE_SERVER, 'download_file_content', { fileId: ids.get(name) }).catch(() => undefined)
+    return got && !got.isError ? downloadedText(got as { content?: Record<string, unknown>[] }) : undefined
+  }, label)
+}
+
+/**
+ * Takes in the newest snapshot among `names` that passes its checks, read with `readFile`: never one older than
+ * drive-base.json's, a failed read tried again next time, a snapshot that fails its checks twice passed over.
+ * Writes library.json and drive-base.json as the skills do, and says when someone else saved.
+ */
+async function adoptNewest($: EngineInterface, found: string[], readFile: (name: string) => Promise<string | undefined>, label: string): Promise<DriveOutcome> {
+  const names = found.filter(n => parseName(n)).sort().reverse()
   if (!names.length) return 'the Google Drive folder has no snapshot yet'
   const home = await kataHome($)
   const basePath = `${home}/drive-base.json`
@@ -543,7 +621,7 @@ async function pullDrive($: EngineInterface, folder: string, label: string): Pro
   }
   for (const name of names) {
     if (base?.name === name || (parseName(name)?.sequence ?? 0) < (base?.sequence ?? 0)) return 'unchanged'
-    const text = await $.fs.read(`${folder}/${name}`).catch(() => undefined)
+    const text = await readFile(name)
     if (typeof text !== 'string') return 'waiting'
     let snap: Snapshot | undefined
     let problems: string[] = []
@@ -645,6 +723,11 @@ export const register: Register = (on, options) => {
     const drive = source === 'drive' ? await driveSettings($, driveFolder, drivePath) : null
     const driveLocal = drive?.path && (await $.fs.stat(drive.path).catch(() => undefined))?.kind === 'dir' ? drive.path : ''
     if (driveLocal) await pullDrive($, driveLocal, driveLabel).catch(() => undefined)
+    const driveRemote = !driveLocal && drive?.folderId ? drive.folderId : ''
+    if (driveRemote) {
+      lastDrivePull = Date.now()
+      $.clock.after(3000, () => pullDriveConnector($, driveRemote, driveLabel).then(() => undefined, () => undefined))
+    }
     if (useArtifact) {
       // The first pull waits for the session to settle; the clock below pulls again every ten minutes.
       lastArtifactPull = Date.now()
@@ -658,6 +741,7 @@ export const register: Register = (on, options) => {
       if (ticks % 5 === 0) await refreshBranch($).catch(() => undefined)
       // A Google Drive for desktop folder lists from local metadata, so a look every tick costs little.
       if (driveLocal) await pullDrive($, driveLocal, driveLabel).catch(() => undefined)
+      if (driveRemote && Date.now() - lastDrivePull > ARTIFACT_EVERY_MS) await pullDriveConnector($, driveRemote, driveLabel).catch(() => undefined)
       const m = Math.floor(Date.now() / 60000)
       if ((await read($, minute)) !== m) await update($, minute, () => m)
       if (useArtifact && Date.now() - lastArtifactPull > ARTIFACT_EVERY_MS) {
@@ -683,12 +767,13 @@ export const register: Register = (on, options) => {
       if (source === 'drive') {
         const drive = await driveSettings($, driveFolder, drivePath)
         const local = drive.path && (await $.fs.stat(drive.path).catch(() => undefined))?.kind === 'dir' ? drive.path : ''
-        if (!local) {
-          // No folder on this computer: Claude syncs through the Drive connector.
+        const viaConnector = !local && drive.folderId ? await pullDriveConnector($, drive.folderId, driveLabel).catch(() => 'failed') : ''
+        if (!local && !['pulled', 'unchanged', 'waiting'].includes(viaConnector)) {
+          // The mod cannot reach Drive without asking: Claude syncs through the Drive connector.
           runKata($, await skillName($, 'kata-sync'), '')
-          return { text: `Kata library: ${counts} in the local copy. Syncing with the Google Drive folder through /kata-sync.` }
+          return { text: `Kata library: ${counts} in the local copy. Syncing with the Google Drive folder through /kata-sync (${viaConnector || 'no folder set'}).` }
         }
-        const outcome = await pullDrive($, local, driveLabel)
+        const outcome = local ? await pullDrive($, local, driveLabel) : viaConnector
         const now = await read($, library)
         const latest = `${now?.modes.length ?? 0} modes, ${now?.commands.length ?? 0} commands`
         const snap = driveSnapshot ? ` (${driveSnapshot.name.slice(13, 19)}${driveSnapshot.by ? `, ${driveSnapshot.by}` : ''})` : ''
