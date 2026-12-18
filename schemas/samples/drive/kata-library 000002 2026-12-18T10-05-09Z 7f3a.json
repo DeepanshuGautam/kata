@@ -1,0 +1,56 @@
+{
+  "kata": "library-snapshot",
+  "format": 1,
+  "sequence": 2,
+  "savedAt": "2026-12-18T10:05:09Z",
+  "basedOn": "kata-library 000001 2026-12-18T10-00-00Z 3c9e.json",
+  "libraryHash": "c870b891bcd2e1b95e2e8c89ae6f817a83f5938bd8eb15aea04905f00188c104",
+  "library": {
+    "version": 2,
+    "commands": {
+      "verify": {
+        "title": "Run the checks",
+        "gate": "stop-on-fail",
+        "instruction": "Run `{{param.check}}` in {{project.root}} and fix what fails.",
+        "params": {
+          "check": {
+            "default": "mise run test",
+            "description": "The command that runs every check"
+          }
+        }
+      },
+      "ship": {
+        "title": "Open the pull request",
+        "instruction": "Open the pull request. Previous step said: {{previous.note}}"
+      }
+    },
+    "modes": {
+      "check": {
+        "name": "Checks",
+        "steps": [
+          "verify"
+        ]
+      },
+      "release": {
+        "name": "Release",
+        "argsHint": "<scope>",
+        "steps": [
+          {
+            "mode": "check"
+          },
+          {
+            "command": "verify",
+            "params": {
+              "check": "mise run test"
+            },
+            "when": "step:docs=done and not branch:release/*"
+          },
+          {
+            "command": "ship",
+            "gate": "confirm"
+          }
+        ]
+      }
+    }
+  }
+}
