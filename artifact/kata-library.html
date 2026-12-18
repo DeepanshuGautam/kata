@@ -495,7 +495,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     'confirm': 'Pause after this command and wait for the user before the next one.',
     'stop-on-fail': 'If this command reports a failure, end the run and report.'
   };
-  const state = { db: null, canEdit: false, modes: new Map(), commands: new Map(), sel: null, editing: false, draft: null, loaded: { modes: false, commands: false } };
+  const state = { db: null, store: null, canEdit: false, modes: new Map(), commands: new Map(), sel: null, editing: false, draft: null, loaded: { modes: false, commands: false } };
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const slug = (s) => String(s).toLowerCase().trim().replace(/[^a-z0-9._~-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
@@ -532,6 +532,20 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
   let toastTimer;
   const toast = (msg) => { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200); };
   const setStatus = (msg, err) => { const s = $('status'); s.textContent = msg; s.classList.toggle('err', !!err); };
+
+  // ----- the store: where the library lives -----
+  // Every edit goes through store.apply([{ op: 'set' | 'delete', coll, id, doc }]). The page's database writes the
+  // sets before the deletes, so every mode stays runnable when a write fails partway (it has no transactions); a
+  // Google Drive folder writes the same changes as one snapshot.
+  function dbStore(db) {
+    return {
+      kind: 'db',
+      async apply(changes) {
+        for (const c of changes) if (c.op === 'set') await db.doc(`${c.coll}/${c.id}`).set(c.doc);
+        for (const c of changes) if (c.op === 'delete') await db.doc(`${c.coll}/${c.id}`).delete();
+      },
+    };
+  }
 
   // ----- selection & hash -----
   const select = (kind, id) => {
@@ -721,7 +735,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
       return [coll, did, doc];
     });
     try {
-      for (const [coll, did, doc] of docs) await state.db.doc(`${coll}/${did}`).set(doc);
+      await state.store.apply(docs.map(([coll, id, doc]) => ({ op: 'set', coll, id, doc })));
       toast(`Added ${items.length} item${items.length === 1 ? '' : 's'} to your library`);
     } catch (_) { toast('Could not add it. Check your edit access.'); }
     render();
@@ -758,10 +772,10 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     const fresh = writes.filter(([coll, id]) => !(coll === 'modes' ? state.modes : state.commands).has(id)).length;
     if (!confirmInline(`Import ${fresh} new and ${writes.length - fresh} replaced?`)) return;
     try {
-      for (const [coll, id, d] of writes) {
+      await state.store.apply(writes.map(([coll, id, d]) => {
         const { updatedAt: _u, ...rest } = d;
-        await state.db.doc(`${coll}/${id}`).set({ ...rest, ...(coll === 'modes' ? { steps: rest.steps.map(x => compactStep(asStep(x))) } : {}), updatedAt: now() });
-      }
+        return { op: 'set', coll, id, doc: { ...rest, ...(coll === 'modes' ? { steps: rest.steps.map(x => compactStep(asStep(x))) } : {}), updatedAt: now() } };
+      }));
       $('import-json').value = '';
       toast(`Imported ${writes.length} item${writes.length === 1 ? '' : 's'}`);
     } catch (_) { toast('Import stopped partway. Check the list.'); }
@@ -792,15 +806,13 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     else if (!SLASH_RE.test(d.slash) || RESERVED_SLASH.includes(d.slash)) return toast('Slash command: lowercase letters, digits, - and _, and not a Kata built-in.');
     else { const owner = slashOwner(d.slash, state.sel); if (owner) return toast(`/${d.slash} is taken by ${owner}.`); }
     if (state.sel.kind === 'mode') d.steps = (d.steps || []).map(x => compactStep(asStep(x)));
-    const path = `${state.sel.kind === 'mode' ? 'modes' : 'commands'}/${state.sel.id}`;
-    try { await state.db.doc(path).set(d); state.editing = false; state.draft = null; toast('Saved'); }
+    try { await state.store.apply([{ op: 'set', coll: state.sel.kind === 'mode' ? 'modes' : 'commands', id: state.sel.id, doc: d }]); state.editing = false; state.draft = null; toast('Saved'); }
     catch (e) { toast(e && e.code === 'invalid_argument' ? 'Not allowed to write here.' : 'Save failed. Try again.'); }
     render();
   }
   async function remove() {
-    const path = `${state.sel.kind === 'mode' ? 'modes' : 'commands'}/${state.sel.id}`;
     if (!confirmInline(`Delete ${state.sel.kind} “${state.sel.id}”?`)) return;
-    try { await state.db.doc(path).delete(); toast('Deleted'); select(state.sel.kind, null); } catch (_) { toast('Delete failed.'); }
+    try { await state.store.apply([{ op: 'delete', coll: state.sel.kind === 'mode' ? 'modes' : 'commands', id: state.sel.id }]); toast('Deleted'); select(state.sel.kind, null); } catch (_) { toast('Delete failed.'); }
   }
   // Rename: write the new id, repoint the modes that list a renamed command, then remove the old id.
   // The store has no transactions, so the order keeps every mode runnable if a write fails partway.
@@ -817,16 +829,17 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     const doc = { ...state.draft, updatedAt: now() };
     if (kind === 'mode') doc.steps = (doc.steps || []).map(x => compactStep(asStep(x)));
     try {
-      await state.db.doc(`${coll}/${newId}`).set(doc);
+      const changes = [{ op: 'set', coll, id: newId, doc }];
       if (kind === 'command') {
         for (const [mid, m] of [...state.modes.entries()]) {
           const steps = m.steps || [];
           if (!steps.some(st => stepId(st) === oldId)) continue;
           const next = steps.map(st => typeof st === 'string' ? (st === oldId ? newId : st) : (st && st.command === oldId ? { ...st, command: newId } : st));
-          await state.db.doc(`modes/${mid}`).update({ steps: next, updatedAt: now() });
+          changes.push({ op: 'set', coll: 'modes', id: mid, doc: { ...m, steps: next, updatedAt: now() } });
         }
       }
-      await state.db.doc(`${coll}/${oldId}`).delete();
+      changes.push({ op: 'delete', coll, id: oldId });
+      await state.store.apply(changes);
       map.delete(oldId); map.set(newId, doc);
       state.editing = false; state.draft = null;
       toast(`Renamed to ${newId}`);
@@ -852,7 +865,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     const map = kind === 'mode' ? state.modes : state.commands;
     if (map.has(id)) return toast('That identifier exists already.');
     const doc = kind === 'mode' ? { name: id, description: '', argsHint: '', steps: [], updatedAt: now() } : { title: id, slash: `kata-${id}`, gate: 'continue', instruction: '', updatedAt: now() };
-    try { await state.db.doc(`${kind === 'mode' ? 'modes' : 'commands'}/${id}`).set(doc); map.set(id, doc); state.sel = { kind, id }; startEdit(); }
+    try { await state.store.apply([{ op: 'set', coll: kind === 'mode' ? 'modes' : 'commands', id, doc }]); map.set(id, doc); state.sel = { kind, id }; startEdit(); }
     catch (_) { toast('Could not create it.'); }
   }
 
@@ -897,6 +910,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     const [db, user] = await Promise.all([window.claude?.use?.('db'), window.claude?.use?.('user')]);
     if (!db) { setStatus('Store unavailable in this view. Showing nothing to edit.', true); state.loaded.modes = state.loaded.commands = true; render(); return; }
     state.db = db;
+    state.store = dbStore(db);
     try { state.canEdit = !!(user && await user.canEdit()); } catch (_) { state.canEdit = false; }
     let pending = 2; const timer = setTimeout(() => setStatus('Store is slow to answer. Data may be out of date.', true), 10000);
     const settle = () => { if (--pending === 0) { clearTimeout(timer); setStatus(state.canEdit ? 'Live · you can edit' : 'Live · read only'); } };
