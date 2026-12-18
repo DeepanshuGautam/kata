@@ -14,7 +14,13 @@
     },
     "docs": {
       "title": "Update the docs",
-      "instruction": "Update the README for: {{run.scope}}."
+      "instruction": "Update the README for: {{run.scope}}.",
+      "params": {
+        "docs": {
+          "default": "no",
+          "description": "yes to update the README in this run"
+        }
+      }
     },
     "ship": {
       "title": "Open the pull request",
@@ -37,14 +43,14 @@
         },
         {
           "command": "docs",
-          "when": "flag:docs"
+          "when": "param:docs=yes"
         },
         {
           "command": "verify",
           "params": {
             "check": "mise run test"
           },
-          "when": "step:docs=done"
+          "when": "step:docs=done and not branch:release/*"
         },
         {
           "command": "ship",

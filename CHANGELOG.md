@@ -5,6 +5,7 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
+- Modes as steps and conditions: a step `{ "mode": ID }` expands into that mode's steps (each marked `via`, with cycle and depth checks), and a step's `when` (`args`, `param:`, `step:`, `issues:`, `branch:`, with `and`, `or`, `not`) is checked when the run reaches it; false skips the step with a note. `--dry-run` shows both.
 - Params and placeholders: instructions can use `{{args}}`, `{{param.NAME}}`, `{{project.root}}`, `{{run.scope}}`, `{{run.branch}}` and `{{previous.note}}`. A command declares params with defaults; a step's `params` or the run's `--param NAME=VALUE` override them. `--dry-run` shows each value and its source; `/kata doctor` flags placeholders for undeclared params.
 - Library schema version 2: a command's `params` with defaults, a step's `when` condition and `params`, and a mode as a step. Version 1 libraries stay valid as they are; the runner reads both and stops on a newer version. `schemas/samples/library-v2.json` shows every new field and is checked by `mise run ci`.
 - Run journal: a finished run is kept in `.kata/runs/<id>.json` with a markdown report in `.kata/reports/<id>.md` (scope, steps with durations and notes, issues, verdict, pull request). `/kata history [N | ID]` lists past runs or prints a report.

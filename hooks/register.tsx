@@ -789,6 +789,7 @@ export const register: Register = (on, options) => {
                   <Text dimColor>{String(i + 1).padStart(2, ' ')}</Text>
                   <Text bold={current} dimColor={s.status === 'pending' && !current} wrap="truncate-end">{cut(s.title, width - 18)}</Text>
                   {s.startedAt && <Text dimColor>{duration(s.startedAt, s.status === 'running' ? undefined : s.finishedAt)}</Text>}
+                  {s.via && <Text dimColor>· {s.via}</Text>}
                 </Box>
                 {p && (
                   <Text color={p.done >= p.total ? 'success' : 'warning'}>
