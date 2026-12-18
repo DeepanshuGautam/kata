@@ -482,6 +482,23 @@ async function registerLibrary($: EngineInterface, lib: Library, fromProject = 0
 }
 
 /** Pulls the artifact (when configured) and re-reads the library; says what happened. */
+/** The folder id in a Google Drive folder link, or the value itself when it already is an id (as scripts/drive-snapshot.mjs). */
+function driveFolderId(value: string): string | null {
+  const v = value.trim()
+  const m = /\/folders\/([\w-]+)/.exec(v) ?? /[?&]id=([\w-]+)/.exec(v)
+  if (m?.[1]) return m[1]
+  return /^[\w-]{10,}$/.test(v) ? v : null
+}
+
+/** The Drive library settings, with KATA_DRIVE_FOLDER and KATA_DRIVE_PATH taking over (for tests and evals). */
+async function driveSettings($: EngineInterface, folder: string, path: string): Promise<{ folder: string; folderId: string | null; path: string }> {
+  const envFolder = await $.env.get('KATA_DRIVE_FOLDER').catch(() => undefined)
+  const envPath = await $.env.get('KATA_DRIVE_PATH').catch(() => undefined)
+  const f = (typeof envFolder === 'string' && envFolder.trim()) || folder
+  const p = (typeof envPath === 'string' && envPath.trim()) || path
+  return { folder: f, folderId: f ? driveFolderId(f) : null, path: p }
+}
+
 async function syncFromArtifact($: EngineInterface, url: string): Promise<string> {
   if (!url) return 'the library source is local'
   const outcome = await pullArtifact($, url).catch((x: unknown) => `the artifact could not be read (${String(x)})`)
@@ -526,12 +543,15 @@ export const register: Register = (on, options) => {
   const source = String(options.source ?? 'artifact')
   const artifactUrl = String(options.artifactUrl ?? '').trim()
   const useArtifact = source === 'artifact' && artifactUrl !== ''
+  const driveFolder = String(options.driveFolder ?? '').trim()
+  const drivePath = String(options.drivePath ?? '').trim()
+  const driveLabel = String(options.driveLabel ?? '').trim()
   const syncUrl = useArtifact ? artifactUrl : ''
 
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     await $.command.register({ name: 'kata-panel', description: 'Open the Kata pane: the run, its steps, issues and branch, and the library' })
-    await $.command.register({ name: 'kata-refresh', description: 'Pull the Kata library from its artifact now and re-register its slash commands' })
+    await $.command.register({ name: 'kata-refresh', description: 'Pull the Kata library from where it lives now and re-register its slash commands' })
     await aliasKata($).catch(() => undefined)
     await refreshLibrary($).catch(() => undefined)
     await refresh($, prefs).catch(() => undefined)
@@ -568,7 +588,9 @@ export const register: Register = (on, options) => {
       cacheKey = ''
       await refreshLibrary($)
       const info = await read($, library)
-      return { text: `Kata library re-read from the ${info?.source ?? 'bundled'} copy: ${info?.modes.length ?? 0} modes, ${info?.commands.length ?? 0} commands. Set the artifact URL in /config to pull from a Kata Library page.` }
+      const counts = `${info?.modes.length ?? 0} modes, ${info?.commands.length ?? 0} commands`
+      if (source === 'drive') return { text: `Kata library re-read from the local copy: ${counts}. It lives in a Google Drive folder: run /kata-sync to pull the newest snapshot.` }
+      return { text: `Kata library re-read from the ${info?.source ?? 'bundled'} copy: ${counts}. Set the artifact URL in /config to pull from a Kata Library page.` }
     }
     const outcome = await syncFromArtifact($, syncUrl)
     const info = await read($, library)
@@ -629,6 +651,14 @@ export const register: Register = (on, options) => {
       `- run state file: <project root>/${STATE_FILE}`,
       'The /kata, /kata-sync, /kata-edit and /kata-setup skills read these values; do not ask the user for them when they are set.',
     ]
+    const drive = await driveSettings($, driveFolder, drivePath)
+    if (source === 'drive' || drive.folder) {
+      lines.push(`- Google Drive folder: ${drive.folder || '(not set)'}${drive.folderId ? ` (folder id: ${drive.folderId})` : ''}`)
+      lines.push(`- Google Drive folder on this computer: ${drive.path || '(not set; use the Google Drive connector)'}`)
+      lines.push(`- label on saves: ${driveLabel || '(none)'}`)
+      lines.push(`- Drive snapshot tool: node ${$.plugin.root}/scripts/drive-snapshot.mjs`)
+      if (source === 'drive' && !drive.folderId && !drive.path) lines.push('- warning: the library source is drive but no Google Drive folder is set; Kata falls back to the local file. Say so when you run /kata, and point to /kata-setup --drive.')
+    }
     if (source === 'artifact' && !artifactUrl) {
       lines.push('- warning: the library source is artifact but no artifact URL is set; Kata falls back to the local file, else the bundled (empty) library. Say so when you run /kata, and point to /kata-setup.')
     }

@@ -27,9 +27,10 @@
     "source": {
       "type": "string",
       "title": "Library source",
-      "description": "Where /kata reads commands and modes: a claude.ai artifact (the Kata Library page) or only the local library file, ~/.claude/kata/library.json.",
+      "description": "Where /kata reads commands and modes: a claude.ai artifact (the Kata Library page), a Google Drive folder shared by the accounts that can open it, or only the local library file, ~/.claude/kata/library.json.",
       "options": [
         "artifact",
+        "drive",
         "local"
       ],
       "default": "artifact"
@@ -38,6 +39,24 @@
       "type": "string",
       "title": "Kata Library artifact URL",
       "description": "The claude.ai artifact that holds your commands and modes. Leave empty to use the local library only.",
+      "default": ""
+    },
+    "driveFolder": {
+      "type": "string",
+      "title": "Google Drive folder",
+      "description": "The Google Drive folder that holds the library when the source is drive: its link or its id. /kata-setup --drive fills it in.",
+      "default": ""
+    },
+    "drivePath": {
+      "type": "string",
+      "title": "Google Drive folder on this computer",
+      "description": "Optional: where Google Drive for desktop keeps that folder on this computer. Kata then reads and writes the files directly, faster than through the Drive connector.",
+      "default": ""
+    },
+    "driveLabel": {
+      "type": "string",
+      "title": "Label on your saves",
+      "description": "Optional: a name for this computer or person on the library snapshots you save to Drive, such as studio-mac. Never an email address.",
       "default": ""
     },
     "blockTrailers": {
