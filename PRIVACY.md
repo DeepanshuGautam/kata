@@ -5,7 +5,7 @@ Kata is a Claude Code plugin. It has no server and no account, collects nothing,
 ## What stays on your machine
 
 - **Your library:** the commands and modes you write, in `~/.claude/kata/library.json` (or `$KATA_HOME/library.json`).
-- **A shared Google Drive library**, when you choose one: snapshot files in that folder, each a full copy of the library with the time it was saved and the label you set (never an email address), and on your computer `drive-base.json`, the snapshot you last synced. Everyone who can open the folder can read the library and see, through Drive, who saved each snapshot and when.
+- **A shared Google Drive library**, when you choose one: snapshot files in that folder, each a full copy of the library with the time it was saved and the label you set (never an email address), and on your computer `drive-base.json`, the snapshot you last synced. Everyone who can open the folder can read the library and see, through Drive, who saved each snapshot and when. A Kata Library page that keeps its library in Drive reads and writes that folder with your own Google Drive connector, only after you allow it, and labels your saves with the name you set on that page (kept in your browser), else "Kata Library page".
 - **What you last ran:** each command's instruction and gate as of your last run, in `approved.json` beside the library, so Kata can show you what changed since (drift protection).
 - **Run state:** the current run's steps, notes and issues, in `<project>/.kata/state.json`, and runs set aside for later in `<project>/.kata/parked/`, and finished runs with their reports in `<project>/.kata/runs/` and `<project>/.kata/reports/`; git ignores all of them.
 
