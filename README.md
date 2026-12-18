@@ -171,6 +171,7 @@ Share the page with your team, and everyone with the plugin runs the same steps.
 | `/kata modes`, `/kata commands` | List the library |
 | `/kata examples` | Browse the steps library |
 | `/kata status`, `/kata stop` | Show or end the current run |
+| `/kata doctor` | Check the setup: settings, the Kata Library page, the local copy and its format, the run state, and which library a run would use |
 | `/kata-setup [URL] [--local]` | Create or connect your Kata Library page |
 | `/kata-edit …` | Create, change, rename or delete commands and modes, or `add example ID` from the steps library |
 | `/kata-sync [--from file]` | Pull the page into the local file, showing what changed |
