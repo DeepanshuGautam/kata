@@ -98,5 +98,108 @@ async function open(opts) {
   ok((await r.p.textContent('#status')).includes('read only') && (await r.p.$('[data-act="edit"]')) === null, 'a folder this viewer cannot add to is read only')
   await r.p.close()
 }
+
+// ----- Settings: where the library lives -----
+function stub2({ settings, pageEditor = true, settingsFail = false, failFirst = null }) {
+  return `<script>(() => {
+  const drive = window.__drive = { files: new Map(${JSON.stringify([['f1', first]])}), n: 1, created: [], failFirst: ${JSON.stringify(failFirst)} };
+  const b64 = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+  const mcp = {
+    listTools: async () => ({ servers: [] }),
+    callTool: async (server, tool, input) => {
+      if (drive.failFirst) { const code = drive.failFirst; drive.failFirst = null; throw { code, message: code }; }
+      if (tool === 'search_files') return { payload: { files: [...drive.files].map(([id, f]) => ({ id, title: f.title })) } };
+      if (tool === 'download_file_content') return { payload: { content: b64(drive.files.get(input.fileId).text) } };
+      if (tool === 'get_file_metadata') return { payload: { mimeType: input.fileId === 'folder1' ? 'application/vnd.google-apps.folder' : 'application/json', capabilities: { canAddChildren: true, canTrash: true } } };
+      if (tool === 'trash_file') { drive.files.delete(input.fileId); return { payload: {} }; }
+      if (tool === 'create_file') { drive.files.set('f' + (++drive.n), { title: input.title, text: input.textContent }); drive.created.push(input.title); return { payload: {} }; }
+    },
+  };
+  const coll = window.__coll = { commands: { old: { title: 'Old command', gate: 'continue', instruction: 'Old.' } }, modes: {} };
+  const subs = window.__subs = [];
+  window.__settings = ${JSON.stringify(settings)};
+  window.__notify = () => subs.forEach(([c, cb]) => cb({ docs: Object.entries(coll[c]).map(([id, d]) => ({ id, exists: true, data: () => d })), metadata: { fromCache: false } }));
+  const db = {
+    collection: (c) => ({ onSnapshot: (cb) => { window.__dbSubscribed = (window.__dbSubscribed || 0) + 1; subs.push([c, cb]); setTimeout(() => cb({ docs: Object.entries(coll[c]).map(([id, d]) => ({ id, exists: true, data: () => d })), metadata: { fromCache: false } }), 0); return () => { const i = subs.findIndex(x => x[1] === cb); if (i >= 0) subs.splice(i, 1); }; } }),
+    doc: (path) => ({
+      get: async () => { if (${settingsFail}) throw new Error('down'); return { exists: path === 'settings/storage' && !!window.__settings, data: () => window.__settings }; },
+      set: async (d) => { if (path === 'settings/storage') window.__settings = d; else { const [c, id] = path.split('/'); coll[c][id] = d; } },
+      delete: async () => {},
+    }),
+  };
+  window.claude = { use: async (n) => n === 'db' ? db : n === 'mcp' ? mcp : n === 'user' ? { canEdit: async () => ${pageEditor} } : null };
+})();</script>`
+}
+async function open2(opts) {
+  const p = await b.newPage({ viewport: { width: 1280, height: 1000 } })
+  const errors = []; p.on('pageerror', e => errors.push(String(e)))
+  const html = `<!doctype html><html><head><meta charset="utf-8"></head><body>${stub2(opts)}${page0}</body></html>`
+  await p.route('https://kata.test/', r => r.fulfill({ status: 200, contentType: 'text/html', body: html }))
+  await p.goto('https://kata.test/', { waitUntil: 'networkidle' })
+  await p.waitForTimeout(300)
+  return { p, errors }
+}
+
+// 4. An editor moves the page to a Drive folder; a late database update cannot bring the old library back
+{
+  const { p, errors } = await open2({ settings: null })
+  ok(await p.$('[data-kind="command"][data-id="old"]') !== null, 'the page starts on its own database')
+  await p.click('#btn-settings')
+  await p.check('input[name="f-store"][value="drive"]')
+  await p.fill('#f-folder', 'https://drive.google.com/drive/folders/folder1')
+  await p.click('[data-act="settings-save"]'); await p.waitForTimeout(500)
+  const saved = await p.evaluate(() => window.__settings)
+  ok(saved && saved.kind === 'drive' && saved.folderId === 'folder1', `the setting is saved: ${JSON.stringify(saved)}`)
+  ok(await p.$('[data-kind="mode"][data-id="greet"]') !== null && await p.$('[data-kind="command"][data-id="old"]') === null, 'the library now comes from Drive')
+  await p.evaluate(() => window.__notify()); await p.waitForTimeout(100)
+  ok(await p.$('[data-kind="command"][data-id="old"]') === null, 'a late database update does not bring the old library back')
+  ok((await p.textContent('#editor')).includes('/kata-setup --drive https://drive.google.com/drive/folders/folder1'), 'Settings gives the terminal line')
+  ok(errors.length === 0, `no page errors ${errors.join(' | ')}`)
+  await p.close()
+}
+
+// 5. A file, not a folder, is refused and nothing is saved
+{
+  const { p } = await open2({ settings: null })
+  await p.click('#btn-settings'); await p.check('input[name="f-store"][value="drive"]')
+  await p.fill('#f-folder', 'https://drive.google.com/file/d/notafolder/view?id=notafolder123')
+  await p.click('[data-act="settings-save"]'); await p.waitForTimeout(300)
+  ok((await p.evaluate(() => window.__settings)) === null, 'a link to a file is refused and nothing is saved')
+  await p.close()
+}
+
+// 6. Someone who is not a page editor, and a setting that could not be read, cannot change where the library lives
+{
+  const r1 = await open2({ settings: null, pageEditor: false })
+  await r1.p.click('#btn-settings')
+  ok(await r1.p.$('[data-act="settings-save"]') === null && (await r1.p.textContent('#editor')).includes('Only people with edit access'), 'a viewer who is not a page editor cannot save it')
+  await r1.p.close()
+  const r2 = await open2({ settings: null, settingsFail: true })
+  await r2.p.click('#btn-settings')
+  ok(await r2.p.$('[data-act="settings-save"]') === null && (await r2.p.textContent('#editor')).includes('could not read this setting'), 'a setting that could not be read cannot be overwritten')
+  await r2.p.close()
+}
+
+// 7. The label reaches the next snapshot; Settings opens while Drive fails; moving back reconnects the database
+{
+  const { p, errors } = await open2({ settings: { kind: 'drive', folder: 'folder1', folderId: 'folder1', updatedAt: 't0' } })
+  await p.click('#btn-settings'); await p.fill('#f-label', 'studio-mac'); await p.click('[data-act="settings-label"]')
+  await p.click('[data-kind="command"][data-id="hello"]'); await p.click('[data-act="edit"]')
+  await p.fill('#f-title', 'Hi'); await p.click('[data-act="save"]'); await p.waitForTimeout(400)
+  const last = await p.evaluate(() => JSON.parse([...window.__drive.files.values()].sort((a, b) => a.title < b.title ? 1 : -1)[0].text))
+  ok(last.savedBy === 'studio-mac', `the label reaches the next snapshot: ${last.savedBy}`)
+  const before = await p.evaluate(() => window.__dbSubscribed || 0)
+  await p.click('#btn-settings'); await p.check('input[name="f-store"][value="db"]')
+  await p.click('[data-act="settings-save"]'); await p.waitForTimeout(400)
+  ok((await p.evaluate(() => window.__dbSubscribed || 0)) > before && await p.$('[data-kind="command"][data-id="old"]') !== null, 'moving back to the page reconnects its database')
+  ok(errors.length === 0, `no page errors ${errors.join(' | ')}`)
+  await p.close()
+  const f = await open2({ settings: { kind: 'drive', folder: 'folder1', folderId: 'folder1' }, failFirst: 'server_not_connected' })
+  ok((await f.p.textContent('#editor')).includes('Connect Google Drive'), 'a Drive problem shows its fix')
+  await f.p.click('#btn-settings')
+  ok((await f.p.textContent('#editor')).includes('/kata-setup --drive folder1'), 'Settings still opens while Drive fails')
+  await f.p.close()
+}
+
 await b.close()
 if (failed) { console.error(`${failed} check(s) failed`); process.exit(1) }

@@ -1,6 +1,6 @@
 # A Kata library in a Google Drive folder
 
-How Kata keeps a library in a Google Drive folder that several Claude accounts can open. Why it works this way is in [ADR 13](adr/0013-drive-library.md). The skills read and write the folder today (`/kata`, `/kata-sync`, `/kata-edit`, `/kata-setup --drive`); the terminal pane and the Kata Library page follow.
+How Kata keeps a library in a Google Drive folder that several Claude accounts can open. Why it works this way is in [ADR 13](adr/0013-drive-library.md). The skills (`/kata`, `/kata-sync`, `/kata-edit`, `/kata-setup --drive`), the terminal pane and the Kata Library page all read and write the folder. A page is pointed at a folder in its Settings, by someone with edit access to the page; terminals connected to that page are then told the library moved.
 
 ## The folder
 

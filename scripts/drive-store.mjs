@@ -58,6 +58,8 @@ const EMPTY = { version: 1, commands: {}, modes: {} }
 
 export function createDriveStore({ callTool, sha256, folderId, label, fileArgs = false, now = () => new Date(), random }) {
   let base = null // { name, library } the snapshot this page last read or wrote
+  // The label may be a function, read at each save, so a label changed in the page's Settings reaches the next snapshot.
+  const labelNow = () => (typeof label === 'function' ? label() : label)
 
   const hashOf = async (library) => sha256(canonical(library))
 
@@ -141,7 +143,7 @@ export function createDriveStore({ callTool, sha256, folderId, label, fileArgs =
         // Nothing to write when the library equals the snapshot it would build on.
         if (base.name && hash === (await hashOf(base.library))) return { written: null, merged, library: target }
         const name = nextName(newest, now(), random)
-        const snapshot = { kata: 'library-snapshot', format: 1, sequence: parseName(name).sequence, savedAt: now().toISOString().replace(/\.\d+Z$/, 'Z'), basedOn: newest, libraryHash: hash, ...(label ? { savedBy: label } : {}), library: target }
+        const snapshot = { kata: 'library-snapshot', format: 1, sequence: parseName(name).sequence, savedAt: now().toISOString().replace(/\.\d+Z$/, 'Z'), basedOn: newest, libraryHash: hash, ...(labelNow() ? { savedBy: labelNow() } : {}), library: target }
         const text = `${JSON.stringify(snapshot, null, 2)}\n`
         const bytes = new TextEncoder().encode(text)
         const input = { title: name, parentId: folderId, contentMimeType: 'application/json', disableConversionToGoogleType: true }
