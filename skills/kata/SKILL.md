@@ -62,6 +62,7 @@ Flags may appear anywhere in the arguments, before or after the mode's own argum
 - `--from STEP`: start at that step. The steps before it are `skipped` with the note `before --from STEP`.
 - `--only STEPS`: run only those steps, in the mode's order. The others are `skipped` with the note `not in --only`.
 - `--skip STEPS`: run every step except those, which are `skipped` with the note `--skip`.
+- `--param NAME=VALUE`: give a param (section 4b) a value for this run; repeat it for more than one. A value with spaces is quoted: `--param check="mise run test"`.
 - `--no-confirm`: treat `confirm` gates as `continue` for this run. `stop-on-fail` still stops, a question an instruction itself asks is still asked, and a step whose instruction says to wait for the user's yes still waits.
 
 `--only` cannot be combined with `--from` or `--skip`; `--from` and `--skip` can. A STEP that is not in the mode, an unknown flag, or a flag without its value: say which, list the mode's steps with their numbers and ids, and stop. With `/kata run COMMAND`, only `--dry-run` and `--no-confirm` apply; say so if others are given.
@@ -75,7 +76,7 @@ Kata ▸ <mode> · plan · <args>
   3  review       Full self-review        confirm → continue (--no-confirm)
 ```
 
-One row per step: number, command id, title, gate (with the override `--no-confirm` makes), and `run` or `skipped (reason)`. End a dry run with one line saying nothing was run or written, and the command that runs it for real.
+One row per step: number, command id, title, gate (with the override `--no-confirm` makes), and `run` or `skipped (reason)`. Under a step whose command has params, one indented line per param: its name, value and where the value came from (`step`, `--param` or `default`). End a dry run with one line saying nothing was run or written, and the command that runs it for real.
 
 Skipped steps are part of the run: write them into the state file as `skipped` with their note when the run starts, so the band and pane show them, and never run them. An instruction that sends you back to a skipped step (section 4's return loops) runs it this time, and you say so.
 
@@ -102,7 +103,8 @@ With `--dry-run`, list the drifted commands in the plan (as `changed since your 
 5. **Bundled default**: `${CLAUDE_PLUGIN_ROOT}/library/default.json` exists and parses. It is meant to be empty.
 6. **Run state**: `<project root>/.kata/state.json`. None: `ok`, no run yet. Otherwise it parses, and print its mode, status and current step; `running` or `paused` with `updatedAt` more than a day old: `warn`, it may be left over, `/kata stop` ends it.
 7. **Drift**: how many commands in the library differ from `approved.json` (section 2b), by id. Drifted commands are a `warn`: the next run that uses them asks first.
-8. **Run-state folder**: `.kata/.gitignore` holds `*`, so git ignores the folder. Missing while `.kata/` exists: `warn`. Also name any project check that walks every file without honouring `.gitignore` (section 3).
+8. **Placeholders**: every `{{param.NAME}}` in an instruction names a param the command declares, and no instruction uses a placeholder outside section 4b. List each as `warn` with the command id.
+9. **Run-state folder**: `.kata/.gitignore` holds `*`, so git ignores the folder. Missing while `.kata/` exists: `warn`. Also name any project check that walks every file without honouring `.gitignore` (section 3).
 
 ## 3. State file
 
@@ -146,7 +148,7 @@ For each step that is not skipped, in order:
 
 1. Print a header line: `Kata ▸ <mode> · step <i>/<N> · <title>`.
 2. Update the state file (running).
-3. Carry out the command's `instruction` literally, in the context of the run's arguments and of the project (its CLAUDE.md applies). Questions to the user are plain text; wait for the answer.
+3. Carry out the command's `instruction` literally, with its placeholders filled in (section 4b), in the context of the run's arguments and of the project (its CLAUDE.md applies). Questions to the user are plain text; wait for the answer.
 4. Judge the outcome yourself: `done` when the instruction's result was achieved, `failed` when it was not and the instruction gave no way to continue.
 5. Update the state file (ended, note, lastCommand).
 6. Apply the gate, taking a step's own `gate` override before the command's:
@@ -167,6 +169,21 @@ When a run ends (`done`, `failed` or `stopped`, including `/kata stop`), keep a 
 3. Print the report's path in the run's final summary.
 
 Never edit a journal entry or report afterwards. A dry run leaves no record. The folder is `.kata/`, so git ignores the journal with the rest of the run state.
+
+## 4b. Params and placeholders
+
+Before you carry out a step, fill in the placeholders of its instruction. Do it on your own copy for this step; the library text never changes, and drift protection (section 2b) compares the text as written.
+
+| Placeholder | Becomes |
+|---|---|
+| `{{args}}` | the run's arguments, flags taken out |
+| `{{param.NAME}}` | the param's value, below |
+| `{{project.root}}` | the project's root folder, as an absolute path |
+| `{{run.scope}}` | the run's `scope` in the state file, or `(no scope yet)` |
+| `{{run.branch}}` | the branch the run started on |
+| `{{previous.note}}` | the note of the last step that ran before this one, or `(none)` |
+
+A command declares its params with defaults: `"params": { "check": { "default": "mise run ci", "description": "The command that runs every check" } }`. A param's value is, first found: the step's own `params` in the mode, the run's `--param NAME=VALUE`, the command's `default`. A param with none of these: ask the user once in plain text for its value before the step starts. A `--param` that no step of the run uses: say so in one line. A placeholder this runner does not know, such as `{{param.typo}}` for an undeclared param, stays as written and you say so in one line. Write `\{{` for a literal `{{`.
 
 ## 5. Rules that always apply
 

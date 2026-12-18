@@ -195,6 +195,7 @@ Add them anywhere after the mode, also after its slash command (`/kata-pr --dry-
 | `--from STEP` | Start at that step; the ones before are marked skipped |
 | `--only STEP,STEP` | Run only those steps |
 | `--skip STEP,STEP` | Run all but those steps |
+| `--param NAME=VALUE` | Give a param a value for this run (repeat for more) |
 | `--no-confirm` | Don't pause at `confirm` gates; `stop-on-fail` still stops |
 
 With any flag, Kata prints the plan before the first step. Skipped steps show as skipped in the band and the pane, with the reason. For example, `/kata pr "logging" --from review --skip pr` reviews, fixes, verifies and commits a change already written, without opening the pull request.
@@ -256,6 +257,16 @@ The `/kata` skill runs the steps and writes `.kata/state.json` in the project, w
 - **Commit guard:** during a run, a `git commit` whose message carries `Co-Authored-By`, `Generated with` or `Signed-off-by` is refused. You can set this to always or never.
 
 **The `.kata/` folder.** Run state lives in `<project>/.kata/`, which holds its own `.gitignore` (`*`), so git, and tools that follow `.gitignore`, never see it. A check that walks every file of the repository without reading `.gitignore`, such as a JSON or YAML validator, a formatter or a licence scanner, should skip `.kata/` the way it skips `.claude/`: for example `.kata/` in `.prettierignore`, `--exclude .kata` on the command line, or the folder in the script's own ignore list. When the runner creates `.kata/` in a project with such a check, it says so once.
+
+**Params and placeholders.** An instruction can use `{{args}}`, `{{param.NAME}}`, `{{project.root}}`, `{{run.scope}}`, `{{run.branch}}` and `{{previous.note}}`, filled in as each step starts. A command declares its params with defaults (library version 2):
+
+```json
+"verify": { "title": "Run the checks", "gate": "stop-on-fail",
+            "instruction": "Run `{{param.check}}` and fix what fails.",
+            "params": { "check": { "default": "mise run ci" } } }
+```
+
+A mode's step can set a param for that step (`{ "command": "verify", "params": { "check": "mise run test" } }`), and a run can set one for all its steps: `/kata pr "logging" --param check="npm test"`. `--dry-run` shows each value and where it came from.
 
 **Journal and reports.** Every finished run is kept in `.kata/runs/` and summed up in a markdown report in `.kata/reports/`: the scope, each step with its duration and note, the issues and how they ended, and the pull request. `/kata history` lists them; `/kata history 2026-12-18T10` prints one.
 
