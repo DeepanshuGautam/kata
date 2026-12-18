@@ -78,6 +78,10 @@ details.export pre{overflow-x:auto;font-family:var(--mono);font-size:12.5px;back
 .usage{font-size:13px;color:var(--muted);margin-top:18px;max-width:70ch}
 .usage code{background:var(--soft);padding:1px 5px;border-radius:4px}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
+.stepfields{display:grid;grid-template-columns:minmax(0,2fr) auto minmax(0,1.4fr);gap:6px;margin-top:8px}
+.stepfields input,.stepfields select{font-size:13px;padding:5px 8px}
+@media (max-width:640px){.stepfields{grid-template-columns:1fr}}
+ul.params{margin:0;padding-left:18px;font-size:14px}
 .danger-zone{margin-top:18px;display:flex;gap:8px;flex-wrap:wrap}
 .about{max-width:68ch}
 .about h2{font-size:22px;margin-bottom:6px}
@@ -138,6 +142,11 @@ details.export pre{overflow-x:auto;font-family:var(--mono);font-size:12.5px;back
   <summary>Library as JSON (the format <code>/kata-sync</code> caches locally)</summary>
   <div class="actions"><button id="btn-copy">Copy JSON</button></div>
   <pre id="export-json"></pre>
+  <div id="import" hidden>
+    <div class="field"><label for="import-json">Import: paste a library exported from this page or from <code>~/.claude/kata/library.json</code></label><textarea id="import-json" rows="6" spellcheck="false" placeholder='{ "version": 2, "commands": { … }, "modes": { … } }'></textarea>
+      <span class="hint">Adds new commands and modes and replaces ones with the same id. Anything not in the paste is left as it is.</span></div>
+    <div class="actions"><button data-act="import">Import</button></div>
+  </div>
 </details>
 
 <div id="toast" class="toast" role="status"></div>
@@ -167,6 +176,33 @@ details.export pre{overflow-x:auto;font-family:var(--mono);font-size:12.5px;back
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const slug = (s) => String(s).toLowerCase().trim().replace(/[^a-z0-9._~-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
   const stepId = (s) => typeof s === 'string' ? s : (s && s.command) || '';
+  // A step is a command id, { command, gate?, when?, params? } or { mode, when?, params? } (library version 2).
+  const asStep = (s) => typeof s === 'string' ? { command: s } : { ...(s || {}) };
+  const compactStep = (s) => {
+    const out = s.mode ? { mode: s.mode } : { command: s.command };
+    if (!s.mode && s.gate) out.gate = s.gate;
+    if (s.when) out.when = s.when;
+    if (s.params && Object.keys(s.params).length) out.params = s.params;
+    return Object.keys(out).length === 1 && out.command ? out.command : out;
+  };
+  const PARAM_RE = /^[a-z][a-z0-9_]{0,39}$/;
+  const stepParamsText = (p) => Object.entries(p || {}).map(([k, v]) => `${k}=${v}`).join('; ');
+  const parseStepParams = (t) => {
+    const o = {};
+    for (const part of String(t).split(';')) { const m = /^\s*([^=\s]+)\s*=\s*(.*?)\s*$/.exec(part); if (m && PARAM_RE.test(m[1])) o[m[1]] = m[2]; }
+    return o;
+  };
+  const commandParamsText = (p) => Object.entries(p || {}).map(([k, v]) => `${k} = ${(v && v.default) || ''}${v && v.description ? '  # ' + v.description : ''}`).join('\n');
+  const parseCommandParams = (t) => {
+    const o = {};
+    for (const line of String(t).split('\n')) {
+      const m = /^\s*([^=\s]+)\s*=\s*([^#]*?)\s*(?:#\s*(.*?))?\s*$/.exec(line);
+      if (m && PARAM_RE.test(m[1])) o[m[1]] = { default: m[2], ...(m[3] ? { description: m[3] } : {}) };
+    }
+    return o;
+  };
+  const copyText = (txt) => (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast(`Copied ${txt.length > 40 ? 'it' : txt}`), () => toast(`Select and copy: ${txt}`));
+  const copyBtn = (txt) => `<button class="plain" data-copy="${esc(txt)}" aria-label="Copy ${esc(txt)}">Copy</button>`;
   const now = () => new Date().toISOString();
 
   let toastTimer;
@@ -201,7 +237,7 @@ details.export pre{overflow-x:auto;font-family:var(--mono);font-size:12.5px;back
     if (!ids.length) { el.innerHTML = `<div class="empty">${state.loaded[elId] ? 'None yet.' : 'Loading…'}</div>`; return; }
     el.innerHTML = ids.map(id => {
       const d = map.get(id); const active = state.sel && state.sel.kind === kind && state.sel.id === id;
-      const count = kind === 'mode' ? (d.slash ? `/${d.slash} · ${(d.steps || []).length}` : `${(d.steps || []).length} steps`) : (d.slash ? `/${d.slash}` : (d.gate || 'continue'));
+      const count = kind === 'mode' ? (d.slash ? `/${d.slash} · ${(d.steps || []).length}` : `${(d.steps || []).length} step${(d.steps || []).length === 1 ? '' : 's'}`) : (d.slash ? `/${d.slash}` : (d.gate || 'continue'));
       const label = kind === 'mode' ? esc(d.name || id) : esc(d.title || id);
       return `<button class="item${active ? ' active' : ''}" data-kind="${kind}" data-id="${esc(id)}"><span class="name">${label} <span class="id mono">${esc(id)}</span></span><span class="count">${esc(count)}</span></button>`;
     }).join('');
@@ -234,15 +270,28 @@ details.export pre{overflow-x:auto;font-family:var(--mono);font-size:12.5px;back
 
   function renderMode(ed, id, doc) {
     const d = state.editing ? state.draft : doc;
-    const steps = (d.steps || []).map(stepId);
-    const stepRows = steps.map((cid, i) => {
-      const c = state.commands.get(cid);
-      const title = c ? esc(c.title || cid) : `<span style="color:var(--danger)">missing command</span>`;
-      const gate = c ? (c.gate || 'continue') : '';
+    const steps = (d.steps || []).map(asStep);
+    const stepRows = steps.map((st, i) => {
       const controls = state.editing ? `<div class="controls"><button data-step="${i}" data-move="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move up">↑</button><button data-step="${i}" data-move="1" ${i === steps.length - 1 ? 'disabled' : ''} aria-label="Move down">↓</button><button data-step="${i}" data-remove="1" aria-label="Remove">×</button></div>` : '';
-      return `<li><div><div class="title">${title}</div><div class="meta"><span class="mono">${esc(cid)}</span>${gate ? `<span class="pill ${esc(gate)}">${esc(gate)}</span>` : ''}</div>${c && !state.editing ? `<div class="excerpt">${esc(c.instruction || '')}</div>` : ''}</div>${controls}</li>`;
+      const extras = `${st.when ? `<span class="pill">when ${esc(st.when)}</span>` : ''}${st.params && Object.keys(st.params).length ? `<span class="mono">${esc(stepParamsText(st.params))}</span>` : ''}`;
+      const fields = state.editing ? `<div class="stepfields">
+          <input data-when="${i}" value="${esc(st.when || '')}" placeholder="when (optional): param:docs=yes, step:verify=done, issues:open, branch:feat/*" spellcheck="false" aria-label="Condition for step ${i + 1}">
+          ${st.mode ? '' : `<select data-gate="${i}" aria-label="Gate for step ${i + 1}"><option value="">command's gate</option>${GATES.map(g => `<option value="${g}" ${st.gate === g ? 'selected' : ''}>${g}</option>`).join('')}</select>`}
+          <input data-params="${i}" value="${esc(stepParamsText(st.params))}" placeholder="params: name=value; other=value" spellcheck="false" aria-label="Params for step ${i + 1}">
+        </div>` : '';
+      if (st.mode) {
+        const m = state.modes.get(st.mode);
+        const title = m ? `${esc(m.name || st.mode)} <span class="status">(mode)</span>` : `<span style="color:var(--danger)">missing mode</span>`;
+        const inner = m ? (m.steps || []).map(x => asStep(x).mode ? `[${asStep(x).mode}]` : asStep(x).command).join(' → ') : '';
+        return `<li><div><div class="title">${title}</div><div class="meta"><span class="mono">mode ${esc(st.mode)}</span>${extras}</div>${inner && !state.editing ? `<div class="excerpt">Runs its steps here: ${esc(inner)}</div>` : ''}${fields}</div>${controls}</li>`;
+      }
+      const c = state.commands.get(st.command);
+      const title = c ? esc(c.title || st.command) : `<span style="color:var(--danger)">missing command</span>`;
+      const gate = st.gate || (c ? (c.gate || 'continue') : '');
+      return `<li><div><div class="title">${title}</div><div class="meta"><span class="mono">${esc(st.command)}</span>${gate ? `<span class="pill ${esc(gate)}">${esc(gate)}${st.gate ? ' · step' : ''}</span>` : ''}${extras}</div>${c && !state.editing ? `<div class="excerpt">${esc(c.instruction || '')}</div>` : ''}${fields}</div>${controls}</li>`;
     }).join('');
     const addable = [...state.commands.keys()].sort();
+    const addableModes = [...state.modes.keys()].filter(m => m !== id).sort();
     ed.innerHTML = `
       <header><div><div class="eyebrow">Mode · <span class="mono">${esc(id)}</span></div><h2>${state.editing ? '' : esc(d.name || id)}</h2></div>${editBar('mode')}</header>
       ${state.editing ? `${idField('mode', id)}
@@ -253,10 +302,11 @@ details.export pre{overflow-x:auto;font-family:var(--mono);font-size:12.5px;back
         <div class="field"><label for="f-desc">Description</label><input id="f-desc" value="${esc(d.description || '')}"></div>
         <div class="field"><label for="f-mslash">Slash command (optional)</label><input id="f-mslash" value="${esc(d.slash || '')}" placeholder="for example ship" spellcheck="false"><span class="hint">Type <code>/${esc(d.slash || '…')}</code> in Claude Code to run this whole mode. Leave empty to run it as <code>/kata ${esc(id)}</code>.</span></div>` : `
         <p style="margin:0 0 14px;color:var(--muted)">${esc(d.description || '')}</p>
-        <p class="status" style="margin:0 0 14px">Run: <code>/${esc(d.slash || 'kata ' + id)}${d.argsHint ? ' ' + esc(d.argsHint) : ''}</code></p>`}
+        <p class="status" style="margin:0 0 14px">Run: <code>/${esc(d.slash || 'kata ' + id)}${d.argsHint ? ' ' + esc(d.argsHint) : ''}</code> ${copyBtn('/' + (d.slash || 'kata ' + id))}</p>`}
       <div class="eyebrow" style="margin-bottom:8px">Sequence</div>
       <ol class="steps">${stepRows || '<li style="grid-template-columns:1fr"><span class="status">No commands in this mode yet.</span></li>'}</ol>
-      ${state.editing ? `<div class="addstep"><select id="f-add">${addable.map(c => `<option value="${esc(c)}">${esc(state.commands.get(c).title || c)} (${esc(c)})</option>`).join('')}</select><button data-act="addstep" ${addable.length ? '' : 'disabled'}>Add command</button></div>
+      ${state.editing ? `<div class="addstep"><select id="f-add"><optgroup label="Commands">${addable.map(c => `<option value="${esc(c)}">${esc(state.commands.get(c).title || c)} (${esc(c)})</option>`).join('')}</optgroup>${addableModes.length ? `<optgroup label="Modes (runs its steps here)">${addableModes.map(m => `<option value="mode:${esc(m)}">${esc(state.modes.get(m).name || m)} (${esc(m)})</option>`).join('')}</optgroup>` : ''}</select><button data-act="addstep" ${addable.length + addableModes.length ? '' : 'disabled'}>Add step</button></div>
+        <p class="hint status">A step's condition is checked when the run reaches it; when it is false the step is skipped with a note. Params set this step's values, over the command's defaults.</p>
         <div class="danger-zone"><button class="danger" data-act="delete">Delete mode</button></div>` : ''}`;
   }
   function renderCommand(ed, id, doc) {
@@ -270,11 +320,13 @@ details.export pre{overflow-x:auto;font-family:var(--mono);font-size:12.5px;back
           <div class="field"><label for="f-gate">Gate</label><select id="f-gate">${GATES.map(g => `<option value="${g}" ${(d.gate || 'continue') === g ? 'selected' : ''}>${g}</option>`).join('')}</select><span class="hint" id="gate-help">${esc(GATE_HELP[d.gate || 'continue'])}</span></div>
         </div>
         <div class="field"><label for="f-slash">Slash command</label><input id="f-slash" value="${esc(d.slash || '')}" placeholder="kata-${esc(id)}" spellcheck="false"><span class="hint">Type <code>/${esc(d.slash || 'kata-' + id)}</code> in Claude Code to run just this command. Lowercase letters, digits, - and _. A change shows up in the next session that has run any /kata command since; nothing to reinstall.</span></div>
-        <div class="field"><label for="f-instr">Instruction (what Claude does when this command runs)</label><textarea id="f-instr" rows="10">${esc(d.instruction || '')}</textarea></div>
+        <div class="field"><label for="f-instr">Instruction (what Claude does when this command runs)</label><textarea id="f-instr" rows="10">${esc(d.instruction || '')}</textarea><span class="hint">Placeholders filled in when it runs: <code>{{args}}</code>, <code>{{param.NAME}}</code>, <code>{{project.root}}</code>, <code>{{run.scope}}</code>, <code>{{run.branch}}</code>, <code>{{previous.note}}</code>.</span></div>
+        <div class="field"><label for="f-params">Params (optional), one per line: <code>name = default  # what it is</code></label><textarea id="f-params" rows="3" spellcheck="false" placeholder="check = mise run ci  # the command that runs every check">${esc(commandParamsText(d.params))}</textarea><span class="hint">Used as <code>{{param.name}}</code>. A mode's step or <code>--param name=value</code> on the run overrides the default.</span></div>
         <div class="danger-zone"><button class="danger" data-act="delete" ${usedBy.length ? 'disabled title="Remove it from its modes first"' : ''}>Delete command</button></div>` : `
         <p style="margin:0 0 12px">${d.slash ? `<code>/${esc(d.slash)}</code> ` : ''}<span class="pill ${esc(d.gate || 'continue')}">${esc(d.gate || 'continue')}</span> <span class="status">${esc(GATE_HELP[d.gate || 'continue'] || '')}</span></p>
         <div class="instruction">${esc(d.instruction || '')}</div>
-        <p class="status" style="margin-top:14px">${usedBy.length ? `Used by: ${usedBy.map(m => `<code>${esc(m)}</code>`).join(', ')}. ` : 'Not part of any mode. '}Run it alone with <code>/kata run ${esc(id)}</code>.</p>`}`;
+        ${d.params && Object.keys(d.params).length ? `<div class="eyebrow" style="margin:14px 0 6px">Params</div><ul class="params">${Object.entries(d.params).map(([k, v]) => `<li><code>${esc(k)}</code> = <code>${esc((v && v.default) || '')}</code>${v && v.description ? ` <span class="status">${esc(v.description)}</span>` : ''}</li>`).join('')}</ul>` : ''}
+        <p class="status" style="margin-top:14px">${usedBy.length ? `Used by: ${usedBy.map(m => `<code>${esc(m)}</code>`).join(', ')}. ` : 'Not part of any mode. '}Run it alone with <code>/${esc(d.slash || 'kata run ' + id)}</code> ${copyBtn('/' + (d.slash || 'kata run ' + id))}</p>`}`;
   }
   function renderAbout(ed) {
     const modes = state.modes.size, commands = state.commands.size;
@@ -353,18 +405,58 @@ details.export pre{overflow-x:auto;font-family:var(--mono);font-size:12.5px;back
 
   function libraryJSON() {
     const out = { version: 1, exportedAt: now(), commands: {}, modes: {} };
-    for (const [id, c] of [...state.commands.entries()].sort()) out.commands[id] = { title: c.title || '', ...(c.slash ? { slash: c.slash } : {}), gate: c.gate || 'continue', instruction: c.instruction || '' };
-    for (const [id, m] of [...state.modes.entries()].sort()) out.modes[id] = { name: m.name || '', ...(m.slash ? { slash: m.slash } : {}), description: m.description || '', argsHint: m.argsHint || '', steps: (m.steps || []).map(stepId) };
+    for (const [id, c] of [...state.commands.entries()].sort()) out.commands[id] = { title: c.title || '', ...(c.slash ? { slash: c.slash } : {}), gate: c.gate || 'continue', instruction: c.instruction || '', ...(c.params && Object.keys(c.params).length ? { params: c.params } : {}) };
+    for (const [id, m] of [...state.modes.entries()].sort()) out.modes[id] = { name: m.name || '', ...(m.slash ? { slash: m.slash } : {}), description: m.description || '', argsHint: m.argsHint || '', steps: (m.steps || []).map(x => compactStep(asStep(x))) };
+    // Version 2 only when the library uses what version 2 adds: params, conditions, step params, modes as steps.
+    const v2 = Object.values(out.commands).some(c => c.params) || Object.values(out.modes).some(m => m.steps.some(x => typeof x !== 'string' && (x.mode || x.when || x.params)));
+    if (v2) out.version = 2;
     return JSON.stringify(out, null, 2);
   }
-  function renderExport() { const ex = $('export'); ex.hidden = false; if (ex.open) $('export-json').textContent = libraryJSON(); }
+  function renderExport() { const ex = $('export'); ex.hidden = false; $('import').hidden = !state.canEdit; if (ex.open) $('export-json').textContent = libraryJSON(); }
+
+  // Import: check the pasted library, say what it adds and changes, and write it on a second click.
+  async function importJSON() {
+    let lib;
+    try { lib = JSON.parse($('import-json').value); } catch (_) { return toast('That is not JSON.'); }
+    if (!lib || typeof lib !== 'object' || typeof lib.commands !== 'object' || typeof lib.modes !== 'object') return toast('A library has "commands" and "modes".');
+    if (lib.version !== undefined && ![1, 2].includes(lib.version)) return toast(`Library version ${lib.version} comes from a newer Kata.`);
+    const writes = [];
+    for (const [id, c] of Object.entries(lib.commands || {})) {
+      if (slug(id) !== id || !c || !String(c.title || '').trim() || !String(c.instruction || '').trim()) return toast(`Command “${id}” needs an id, a title and an instruction.`);
+      if (c.gate && !GATES.includes(c.gate)) return toast(`Command “${id}” has an unknown gate.`);
+      writes.push(['commands', id, c]);
+    }
+    for (const [id, m] of Object.entries(lib.modes || {})) {
+      if (slug(id) !== id || !m || !String(m.name || '').trim() || !Array.isArray(m.steps)) return toast(`Mode “${id}” needs an id, a name and steps.`);
+      writes.push(['modes', id, m]);
+    }
+    if (!writes.length) return toast('Nothing to import.');
+    const fresh = writes.filter(([coll, id]) => !(coll === 'modes' ? state.modes : state.commands).has(id)).length;
+    if (!confirmInline(`Import ${fresh} new and ${writes.length - fresh} replaced?`)) return;
+    try {
+      for (const [coll, id, d] of writes) {
+        const { updatedAt: _u, ...rest } = d;
+        await state.db.doc(`${coll}/${id}`).set({ ...rest, ...(coll === 'modes' ? { steps: rest.steps.map(x => compactStep(asStep(x))) } : {}), updatedAt: now() });
+      }
+      $('import-json').value = '';
+      toast(`Imported ${writes.length} item${writes.length === 1 ? '' : 's'}`);
+    } catch (_) { toast('Import stopped partway. Check the list.'); }
+  }
 
   // ----- editing -----
-  function startEdit() { const map = state.sel.kind === 'mode' ? state.modes : state.commands; state.draft = JSON.parse(JSON.stringify(map.get(state.sel.id))); if (state.sel.kind === 'mode') state.draft.steps = (state.draft.steps || []).map(stepId); state.editing = true; render(); }
+  function startEdit() { const map = state.sel.kind === 'mode' ? state.modes : state.commands; state.draft = JSON.parse(JSON.stringify(map.get(state.sel.id))); if (state.sel.kind === 'mode') state.draft.steps = (state.draft.steps || []).map(asStep); state.editing = true; render(); }
   function syncDraftFromForm() {
     if (!state.editing) return;
-    if (state.sel.kind === 'mode') { state.draft.name = $('f-name').value; state.draft.argsHint = $('f-args').value; state.draft.description = $('f-desc').value; state.draft.slash = $('f-mslash').value.trim().toLowerCase(); }
-    else { state.draft.title = $('f-title').value; state.draft.slash = $('f-slash').value.trim().toLowerCase(); state.draft.gate = $('f-gate').value; state.draft.instruction = $('f-instr').value; }
+    if (state.sel.kind === 'mode') {
+      state.draft.name = $('f-name').value; state.draft.argsHint = $('f-args').value; state.draft.description = $('f-desc').value; state.draft.slash = $('f-mslash').value.trim().toLowerCase();
+      state.draft.steps.forEach((st, i) => {
+        const when = document.querySelector(`[data-when="${i}"]`), gate = document.querySelector(`[data-gate="${i}"]`), params = document.querySelector(`[data-params="${i}"]`);
+        if (when) { const w = when.value.trim(); if (w) st.when = w; else delete st.when; }
+        if (gate) { if (gate.value) st.gate = gate.value; else delete st.gate; }
+        if (params) { const p = parseStepParams(params.value); if (Object.keys(p).length) st.params = p; else delete st.params; }
+      });
+    }
+    else { state.draft.title = $('f-title').value; state.draft.slash = $('f-slash').value.trim().toLowerCase(); state.draft.gate = $('f-gate').value; state.draft.instruction = $('f-instr').value; const p = parseCommandParams($('f-params').value); if (Object.keys(p).length) state.draft.params = p; else delete state.draft.params; }
   }
   async function save() {
     syncDraftFromForm();
@@ -375,6 +467,7 @@ details.export pre{overflow-x:auto;font-family:var(--mono);font-size:12.5px;back
     if (!d.slash) delete d.slash;
     else if (!SLASH_RE.test(d.slash) || RESERVED_SLASH.includes(d.slash)) return toast('Slash command: lowercase letters, digits, - and _, and not a Kata built-in.');
     else { const owner = slashOwner(d.slash, state.sel); if (owner) return toast(`/${d.slash} is taken by ${owner}.`); }
+    if (state.sel.kind === 'mode') d.steps = (d.steps || []).map(x => compactStep(asStep(x)));
     const path = `${state.sel.kind === 'mode' ? 'modes' : 'commands'}/${state.sel.id}`;
     try { await state.db.doc(path).set(d); state.editing = false; state.draft = null; toast('Saved'); }
     catch (e) { toast(e && e.code === 'invalid_argument' ? 'Not allowed to write here.' : 'Save failed. Try again.'); }
@@ -398,7 +491,7 @@ details.export pre{overflow-x:auto;font-family:var(--mono);font-size:12.5px;back
     if (map.has(newId)) return toast('That identifier exists already.');
     if (!confirmInline(`Rename “${oldId}” to “${newId}”?`)) return;
     const doc = { ...state.draft, updatedAt: now() };
-    if (kind === 'mode') doc.steps = (doc.steps || []).map(stepId);
+    if (kind === 'mode') doc.steps = (doc.steps || []).map(x => compactStep(asStep(x)));
     try {
       await state.db.doc(`${coll}/${newId}`).set(doc);
       if (kind === 'command') {
@@ -448,6 +541,7 @@ details.export pre{overflow-x:auto;font-family:var(--mono);font-size:12.5px;back
     if (b.id === 'btn-about') return select('about');
     if (b.id === 'btn-examples') return select('examples');
     if (b.dataset.act === 'add-example') return addExample(b.dataset.kind, b.dataset.id);
+    if (b.dataset.copy) return copyText(b.dataset.copy);
     if (b.id === 'btn-export') { const ex = $('export'); ex.open = true; $('export-json').textContent = libraryJSON(); ex.scrollIntoView({ behavior: 'smooth' }); return; }
     if (b.id === 'btn-copy') { const txt = libraryJSON(); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied'), () => { const r = document.createRange(); r.selectNodeContents($('export-json')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Select and copy the JSON above.'); }); return; }
     switch (b.dataset.act) {
@@ -458,7 +552,8 @@ details.export pre{overflow-x:auto;font-family:var(--mono);font-size:12.5px;back
       case 'rename': return rename();
       case 'create': return create(b.dataset.kind);
       case 'cancel-new': return render();
-      case 'addstep': { syncDraftFromForm(); const v = $('f-add').value; if (v) state.draft.steps.push(v); return render(); }
+      case 'addstep': { syncDraftFromForm(); const v = $('f-add').value; if (v) state.draft.steps.push(v.startsWith('mode:') ? { mode: v.slice(5) } : { command: v }); return render(); }
+      case 'import': return importJSON();
     }
     if (b.dataset.step !== undefined) {
       syncDraftFromForm();

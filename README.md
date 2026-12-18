@@ -141,7 +141,7 @@ Build your own the same way: a docs pass, a release, a migration, a bug triage. 
 
 | Source | When it is used |
 |---|---|
-| **Kata Library page** (claude.ai artifact) | When the library source is `artifact` and a page URL is set. `/kata-setup` makes one for you. Edit commands and modes there, reorder steps, rename, set slash names, export JSON. |
+| **Kata Library page** (claude.ai artifact) | When the library source is `artifact` and a page URL is set. `/kata-setup` makes one for you. Edit commands and modes there: reorder steps, add a mode as a step, give a step a condition, gate or params, declare a command's params, rename, set slash names, copy a run line, export and import JSON. |
 | **Local file** `~/.claude/kata/library.json` (or `$KATA_HOME/library.json`) | The offline copy of the page, or your only library when the source is `local`. Edit it with `/kata-edit` or by hand. |
 | **Bundled** `library/default.json` | Empty: a fresh install, until either of the above exists. |
 
