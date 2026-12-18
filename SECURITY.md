@@ -9,7 +9,7 @@ Kata runs instructions that a person wrote into a library. That makes the librar
 - It runs `git branch --show-current` (and `git rev-parse --short HEAD` on a detached head) in the project to show the branch. Claude Code runs git with repository hooks off.
 - It sends native notifications through the person's own notification channel when a run waits or ends, and the `notify` setting turns that off.
 - The skills read the library from a claude.ai artifact the user configured, from the plugin's data directory, or from the bundled `library/default.json`, which is empty. The steps library (`library/examples.json`) is only read when the user asks to browse or copy an example. They write only the run state file `<project>/.kata/state.json` and the local library copy.
-- The commit guard refuses `git commit` commands whose message carries attribution trailers while a run is active (or always, per setting). It fails open: if the guard itself errors, the command runs.
+- The commit guard refuses `git commit` commands whose message carries attribution trailers while a run is active (or always, per setting). It reads only the commit's own message (`-m`, a heredoc body, `--trailer`, or the `-F` file), not other commands chained in the same Bash call. It fails open: if the guard itself errors, the command runs.
 - Nothing in this repository holds a secret. Settings come from `userConfig`.
 
 ## Threats and mitigations

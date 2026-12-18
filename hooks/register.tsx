@@ -96,6 +96,81 @@ const headline = (s: KataState, br: string | null): string => {
 
 let stateMtime = -1
 
+/**
+ * Splits a Bash command into its simple commands at `;`, `&`, `|` and newlines outside quotes and `$(…)`.
+ * A heredoc's body stays with the command that opened it, so a `git commit -F - <<EOF` keeps its message.
+ */
+function shellCommands(command: string): string[] {
+  const parts: string[] = []
+  const stack: string[] = []
+  const pending: { word: string; strip: boolean }[] = []
+  let start = 0
+  let i = 0
+  const cut = (end: number) => { parts.push(command.slice(start, end)); start = end + 1 }
+  while (i < command.length) {
+    const c = command[i]
+    const top = stack[stack.length - 1]
+    if (top === "'") { if (c === "'") stack.pop(); i++; continue }
+    if (c === '\\') { i += 2; continue }
+    if (top === '"') {
+      if (c === '"') stack.pop()
+      else if (c === '$' && command[i + 1] === '(') { stack.push('('); i++ }
+      i++
+      continue
+    }
+    if (c === "'" || c === '"') stack.push(c)
+    else if (c === '$' && command[i + 1] === '(') { stack.push('('); i++ }
+    else if (c === ')' && top === '(') stack.pop()
+    else if (c === '<' && command[i + 1] === '<' && command[i + 2] !== '<') {
+      const m = /^<<(-?)\s*(['"]?)([A-Za-z0-9_]+)\2/.exec(command.slice(i))
+      if (m?.[3]) { pending.push({ word: m[3], strip: m[1] === '-' }); i += m[0].length; continue }
+    } else if (c === '\n' && pending.length) {
+      // The heredoc bodies follow this line; skip past each terminator.
+      let at = i + 1
+      for (const { word, strip } of pending.splice(0)) {
+        while (at < command.length) {
+          const eol = command.indexOf('\n', at)
+          const line = command.slice(at, eol < 0 ? command.length : eol)
+          at = eol < 0 ? command.length : eol + 1
+          if ((strip ? line.replace(/^\t+/, '') : line) === word) break
+        }
+      }
+      i = at - 1
+      if (!stack.length) cut(i)
+    } else if (!stack.length && (c === ';' || c === '&' || c === '|' || c === '\n')) cut(i)
+    i++
+  }
+  parts.push(command.slice(start))
+  return parts.map((p) => p.trim()).filter(Boolean)
+}
+
+/** The files a `git commit` takes its message from (`-F path`, `--file path`, `--file=path`), not stdin. */
+function commitMessageFiles(commit: string): string[] {
+  const files: string[] = []
+  for (const m of commit.matchAll(/(?:^|\s)(?:-[a-zA-Z]*F|--file)(?:=|\s+)(?:"([^"]+)"|'([^']+)'|(\S+))/g)) {
+    const file = m[1] ?? m[2] ?? m[3]
+    if (file && file !== '-') files.push(file)
+  }
+  return files
+}
+
+/**
+ * Whether a Bash command makes a commit whose message carries a trailer. Only the `git commit` itself is read: its
+ * `-m` text, heredoc body, `--trailer` values and any `-F` file, never a grep or other command chained after it.
+ */
+async function commitCarriesTrailer($: EngineInterface, command: string): Promise<boolean> {
+  for (const part of shellCommands(command)) {
+    if (!COMMIT.test(part)) continue
+    if (TRAILER.test(part) || /(?:^|\s)--trailer\b/.test(part)) return true
+    for (const file of commitMessageFiles(part)) {
+      const path = file.startsWith('/') ? file : `${await root($)}/${file}`
+      const text = await $.fs.read(path).catch(() => '')
+      if (TRAILER.test(text)) return true
+    }
+  }
+  return false
+}
+
 async function root($: EngineInterface): Promise<string> {
   return $.session.root()
 }
@@ -465,7 +540,7 @@ export const register: Register = (on, options) => {
     const policy = String(options.blockTrailers ?? 'during-kata')
     const active = isActive(await read($, run))
     const guards = policy === 'always' || (policy === 'during-kata' && active)
-    if (guards && COMMIT.test(command) && TRAILER.test(command)) {
+    if (guards && COMMIT.test(command) && await commitCarriesTrailer($, command)) {
       return {
         deny: 'kata: commit messages carry no trailers (Co-Authored-By, Generated with, Signed-off-by). Rewrite the commit message without them and run the commit again.',
       }

@@ -4,6 +4,9 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Fixed
+- The commit guard reads only the commit's own message (`-m`, a heredoc body, `--trailer`, or the `-F` file). A clean commit followed by a `grep` for trailer words in the same Bash call is no longer refused.
+
 ## [0.2.0] - 2026-11-19
 
 ### Added

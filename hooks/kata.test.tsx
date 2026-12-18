@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { CACHE, PR_LIBRARY, engine, newSeen, newWorld, running, setFile, setState, start, typed } from './engine.testkit'
+import { CACHE, PR_LIBRARY, ROOT, engine, newSeen, newWorld, running, setFile, setState, start, typed } from './engine.testkit'
 
 const BAND = {
   plugin: 'kata',
@@ -29,6 +29,31 @@ test('the commit guard denies a trailer during a run and allows a clean commit',
   expect((await $.tool.call({ tool: 'Bash', command: TRAILER_COMMIT })).deny).toMatch(/kata: commit messages carry no trailers/)
   expect((await $.tool.call({ tool: 'Bash', command: PLAIN_COMMIT })).deny).toBeUndefined()
   expect((await $.tool.call({ tool: 'Bash', command: 'echo "Co-Authored-By: nobody"' })).deny).toBeUndefined()
+})
+
+test('the commit guard reads only the commit message, not commands chained after it', async ($, on) => {
+  const world = newWorld()
+  setState(world, running())
+  setFile(world, `${ROOT}/msg-clean.txt`, 'feat: toy change\n\nA body with no trailer.\n')
+  setFile(world, `${ROOT}/msg-trailer.txt`, 'feat: toy change\n\nSigned-off-by: Someone <someone@example.com>\n')
+  engine(on, world, newSeen())
+  await start($)
+  const deny = async (command: string) => (await $.tool.call({ tool: 'Bash', command })).deny
+
+  // A clean commit followed by a check of its message (budget-buddy-ios, rasoitei-android).
+  expect(await deny(`${PLAIN_COMMIT} && git log -1 --format=%B | grep -ciE "co-authored|generated-with|signed-off"`)).toBeUndefined()
+  expect(await deny(`${PLAIN_COMMIT}; git log -1 | grep -ci 'co-authored\\|generated with\\|signed-off'`)).toBeUndefined()
+  // Heredoc messages, the way Claude usually writes them.
+  expect(await deny(`git commit -m "$(cat <<'EOF'\nfeat: toy change\n\nBody.\nEOF\n)" && git log -1 | grep -c Co-Authored-By`)).toBeUndefined()
+  expect(await deny(`git commit -m "$(cat <<'EOF'\nfeat: toy change\n\nCo-Authored-By: Someone <someone@example.com>\nEOF\n)"`)).toMatch(/kata/)
+  expect(await deny(`git commit -F - <<EOF\nfeat: toy change\n\nGenerated with a tool\nEOF\ngit status`)).toMatch(/kata/)
+  expect(await deny(`git commit -F - <<EOF\nfeat: toy change\nEOF\ngit log -1 | grep -c Signed-off-by`)).toBeUndefined()
+  // A message file is read, and --trailer is refused whatever it carries.
+  expect(await deny('git commit -F msg-trailer.txt')).toMatch(/kata/)
+  expect(await deny('git commit --file=msg-clean.txt && grep -c Signed-off-by msg-clean.txt')).toBeUndefined()
+  expect(await deny('git commit -m "feat: toy change" --trailer "Reviewed-by: Someone"')).toMatch(/kata/)
+  // Words that only look like separators stay inside the message.
+  expect(await deny('git commit -m "feat: a; b && c | d" -m "Co-Authored-By: x"')).toMatch(/kata/)
 })
 
 test('the commit guard lets a trailer through when no run is active', async ($, on) => {
