@@ -348,7 +348,7 @@ claude plugin test .             the mod's tests (hooks/*.test.tsx)
 tsc -p .                         type-check, once the engine has written .claude-plugin/types/
 ```
 
-The GitHub workflow runs only when started by hand; run `mise run ci` before a merge or a release. The design decisions behind Kata, and why, are in [docs/adr](docs/adr/README.md).
+The GitHub workflow runs only when started by hand; run `mise run ci` before a merge or a release. `mise run release X.Y.Z --dry-run` shows what a release would do; without `--dry-run` it bumps the version, dates the CHANGELOG section, tags, pushes and publishes the GitHub release. The design decisions behind Kata, and why, are in [docs/adr](docs/adr/README.md).
 
 ### Updating the pictures
 

@@ -13,6 +13,7 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 - The example `read` and `verify` commands fit any repository: `read` takes the plan or issue from the arguments (a file, an issue number, a URL or text) and finds plans and tasks where CLAUDE.md says; `verify` runs the project's own checks (CLAUDE.md, else its task runner or manifest), set with the `checks` param. The README explains how CLAUDE.md, params and a project library fit a mode to a project.
 
 ### Added
+- `mise run release X.Y.Z [--dry-run]` releases Kata in one step: checks the repository, runs the local CI, bumps the version, dates the CHANGELOG section with its compare link, commits, tags, pushes and publishes the GitHub release with the section as notes.
 - CONTRIBUTING.md, a code of conduct, issue templates (something is wrong, an idea) and a pull request template.
 - `docs/adr/`: twelve records of Kata's design decisions (commands first-class, gates, library sources, skill and mod split, no network from the mod, plain-text questions, run state in `.kata/`, drift record, parked runs and journal, schema version 2, local CI, empty public library).
 - Steps library: the `ci` command (watch the pull request's checks; failures become issues with their logs; a slow CI makes the run wait), the `merge` command (merge on green, stop for a person's review when the change touches a carve-out) and the `pr-ci` mode that adds both to the `pr` workflow. Both take params (`wait`, `carveouts`).

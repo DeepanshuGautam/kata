@@ -26,3 +26,7 @@ run = [
   "node scripts/embed-examples.mjs --check",
   "claude plugin test .",
 ]
+
+[tasks.release]
+description = "Release Kata: mise run release X.Y.Z [--dry-run]. Checks, local CI, version bump, CHANGELOG section, commit, tag, push and the GitHub release"
+run = "node scripts/release.mjs"
