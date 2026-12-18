@@ -28,10 +28,11 @@ You give the user a library of their own. Report each step in one line as you fi
 Read `${CLAUDE_PLUGIN_ROOT}/artifact/kata-library.html` in full, then publish it with the `Artifact` tool: `file_path` that file, `icon` `list`, a one-line `description` (`Commands and modes for the Kata Claude Code plugin`), and these capabilities, exactly:
 
 ```json
-{ "db": { "rules": [ { "path": "", "read": "view", "write": "admin" } ] }, "user": {} }
+{ "db": { "rules": [ { "path": "", "read": "view", "write": "admin" } ] }, "user": {},
+  "mcp": { "servers": [ { "server": "claude_ai_Google_Drive", "tools": ["search_files", "download_file_content", "create_file", "get_file_metadata", "trash_file"] } ] } }
 ```
 
-Everyone who can open the page reads the library; only people with edit access change it. The page is private until the user shares it.
+Everyone who can open the page reads the library; only people with edit access change it. The page is private until the user shares it. The `mcp` entry lets the page read and write a library kept in a Google Drive folder, with each viewer's own Google Drive connector; a viewer is asked the first time, and nothing touches Drive while the library lives in the page itself. To give an existing page these capabilities, publish it again with this declaration.
 
 ## 3. Start the library
 

@@ -495,7 +495,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     'confirm': 'Pause after this command and wait for the user before the next one.',
     'stop-on-fail': 'If this command reports a failure, end the run and report.'
   };
-  const state = { db: null, store: null, storage: { kind: 'db' }, canEdit: false, modes: new Map(), commands: new Map(), sel: null, editing: false, draft: null, loaded: { modes: false, commands: false } };
+  const state = { db: null, store: null, storage: { kind: 'db' }, drive: null, driveError: null, conflicts: null, canEdit: false, modes: new Map(), commands: new Map(), sel: null, editing: false, draft: null, loaded: { modes: false, commands: false } };
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const slug = (s) => String(s).toLowerCase().trim().replace(/[^a-z0-9._~-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
@@ -547,6 +547,72 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     };
   }
 
+  // The Google Drive connector, by the name claude.ai shows it; the page calls it as the viewer (ADR 13).
+  const DRIVE = 'Google Drive';
+  const sha256 = async (text) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const savedByLabel = () => { try { return localStorage.getItem('kata.savedBy') || 'Kata Library page'; } catch (_) { return 'Kata Library page'; } };
+
+  // What to tell the viewer when Google Drive cannot be reached, by the connector's error code.
+  function driveProblem(e) {
+    const code = e && e.code;
+    const text = {
+      approval_required: 'Kata needs your permission to read this library from Google Drive.',
+      consent_required: 'Kata needs your permission to read this library from Google Drive.',
+      not_granted: 'Google Drive is turned off for this page.',
+      not_in_manifest: 'Google Drive is turned off for this page.',
+      needs_reauth: 'Your Google Drive connection has expired. Reconnect Google Drive in claude.ai Settings, Connectors.',
+      server_not_connected: 'Connect Google Drive in claude.ai Settings, Connectors, to see this library.',
+      server_not_found: 'Connect Google Drive in claude.ai Settings, Connectors, to see this library.',
+      selection_required: 'Choose which Google Drive account this page should use, in the prompt claude.ai shows.',
+      rate_limited: 'Google Drive is busy. Try again in a moment.',
+      server_unavailable: 'Google Drive did not answer. Try again in a moment.',
+      upstream_error: 'Google Drive did not answer. Try again in a moment.',
+      blocked_by_policy: 'Your organization does not allow this page to use Google Drive.',
+      empty: 'The Google Drive folder has no library yet.',
+      no_valid_snapshot: 'No library file in the Google Drive folder passes its checks. Nothing was changed.',
+      too_large: 'This library is too large to save from the page. Save it from the terminal with /kata-edit.',
+    }[code];
+    return { code, text: text || `Google Drive answered: ${(e && e.message) || code || 'an unknown error'}.`, retry: ['approval_required', 'consent_required', 'rate_limited', 'server_unavailable', 'upstream_error'].includes(code), manage: ['not_granted', 'not_in_manifest'].includes(code) };
+  }
+
+  // The library as a snapshot in a Google Drive folder: one snapshot per apply, merged onto anyone who saved meanwhile.
+  function driveStore(mcp, folderId, fileArgs) {
+    const store = KataDrive.createDriveStore({
+      callTool: (tool, input) => mcp.callTool(DRIVE, tool, input, { cache: false }).then(r => r.payload),
+      sha256, folderId, label: savedByLabel(), fileArgs,
+    });
+    return {
+      kind: 'drive',
+      store,
+      async load() {
+        const r = await store.load();
+        fill(r.library);
+        state.drive = { name: r.name, savedBy: r.savedBy, skipped: r.skipped };
+        return r;
+      },
+      async apply(changes) {
+        const r = await store.save(changes);
+        if (r.conflicts) { state.conflicts = r.conflicts; render(); const e = new Error('conflict'); e.code = 'conflict'; throw e; }
+        state.conflicts = null;
+        fill(r.library);
+        if (r.written) state.drive = { name: r.written, savedBy: savedByLabel(), skipped: [] };
+        const notes = [r.merged ? 'merged with a newer save' : '', (r.keptForOthers || []).length ? `${r.keptForOthers.length} older snapshot${r.keptForOthers.length === 1 ? '' : 's'} left for their owner to clear` : ''].filter(Boolean);
+        if (notes.length) toast(`Saved to Google Drive · ${notes.join(' · ')}`);
+        driveStatus();
+      },
+    };
+  }
+  function fill(library) {
+    state.commands.clear(); state.modes.clear();
+    for (const [id, d] of Object.entries(library.commands || {})) state.commands.set(id, d);
+    for (const [id, d] of Object.entries(library.modes || {})) state.modes.set(id, d);
+    state.loaded.modes = state.loaded.commands = true;
+  }
+  function driveStatus() {
+    const d = state.drive || {};
+    setStatus(`Google Drive${d.name ? ` · ${d.name.slice(13, 19)}` : ''}${d.savedBy ? ` · ${d.savedBy}` : ''} · ${state.canEdit ? 'you can edit' : 'read only'}`);
+  }
+
   // ----- selection & hash -----
   const select = (kind, id) => {
     const page = kind === 'about' || kind === 'examples';
@@ -582,6 +648,21 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
   }
   function renderEditor() {
     const ed = $('editor');
+    if (state.driveError) {
+      const p = state.driveError;
+      ed.innerHTML = `<header><div><div class="eyebrow">Google Drive</div><h2>The library could not be read</h2></div></header>
+        <p class="status err">${esc(p.text)}</p>
+        <div class="actions">${p.retry ? '<button class="primary" data-act="drive-retry">Allow Google Drive</button>' : ''}${p.manage ? '<button data-act="drive-manage">Turn Google Drive on</button>' : ''}</div>`;
+      return;
+    }
+    if (state.conflicts && state.conflicts.length) {
+      ed.innerHTML = `<header><div><div class="eyebrow">Google Drive</div><h2>Someone else changed the same thing</h2></div></header>
+        <p class="status">Your change was not saved. Someone saved the library to Google Drive while you were editing, and these clash with it:</p>
+        <ol class="steps">${state.conflicts.map(c => `<li style="grid-template-columns:1fr"><div><div class="title">${esc(c.kind)} ${esc(c.id || '')}</div><div class="excerpt">${esc(c.why)}</div>${c.theirs ? `<div class="excerpt">Theirs: ${esc(c.theirs.title || c.theirs.name || '(deleted)')}</div>` : c.id ? '<div class="excerpt">Theirs: deleted</div>' : ''}${c.mine ? `<div class="excerpt">Yours: ${esc(c.mine.title || c.mine.name || '')}</div>` : ''}</div></li>`).join('')}</ol>
+        <div class="actions"><button class="primary" data-act="drive-reload">Load the newest library</button><button data-act="drive-dismiss">Keep my edit open</button></div>
+        <p class="hint status">Loading the newest shows their version; then make your change again.</p>`;
+      return;
+    }
     if (!state.sel) {
       ed.innerHTML = `<header><div><div class="eyebrow">Nothing selected</div><h2>Pick a mode or a command</h2></div></header>
         <p class="status">${state.modes.size || state.commands.size ? 'Select an item on the left to read or edit it. New here? Read <a href="#about" data-about>About</a>.' : 'Your library is empty. Add a command with “+ New”, or start from the <a href="#examples">Steps library</a>: example commands and a pull-request workflow to copy and adapt.'}</p>`;
@@ -807,7 +888,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     else { const owner = slashOwner(d.slash, state.sel); if (owner) return toast(`/${d.slash} is taken by ${owner}.`); }
     if (state.sel.kind === 'mode') d.steps = (d.steps || []).map(x => compactStep(asStep(x)));
     try { await state.store.apply([{ op: 'set', coll: state.sel.kind === 'mode' ? 'modes' : 'commands', id: state.sel.id, doc: d }]); state.editing = false; state.draft = null; toast('Saved'); }
-    catch (e) { toast(e && e.code === 'invalid_argument' ? 'Not allowed to write here.' : 'Save failed. Try again.'); }
+    catch (e) { if (e && e.code === 'conflict') return; toast(e && e.code === 'invalid_argument' ? 'Not allowed to write here.' : state.store?.kind === 'drive' ? driveProblem(e).text : 'Save failed. Try again.'); }
     render();
   }
   async function remove() {
@@ -891,6 +972,9 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
       case 'cancel-new': return render();
       case 'addstep': { syncDraftFromForm(); const v = $('f-add').value; if (v) state.draft.steps.push(v.startsWith('mode:') ? { mode: v.slice(5) } : { command: v }); return render(); }
       case 'import': return importJSON();
+      case 'drive-retry': case 'drive-reload': state.conflicts = null; state.editing = false; state.draft = null; return loadDrive();
+      case 'drive-dismiss': state.conflicts = null; return render();
+      case 'drive-manage': return window.claude?.use?.('permissions').then(p => p?.manage?.()).catch(() => toast('Open this page’s Permissions menu to turn Google Drive on.'));
     }
     if (b.dataset.step !== undefined) {
       syncDraftFromForm();
@@ -905,6 +989,24 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
   window.addEventListener('hashchange', () => { readHash(); render(); });
 
   // ----- store -----
+  async function loadDrive() {
+    state.driveError = null;
+    setStatus('Google Drive · loading…');
+    render();
+    try {
+      await state.store.load();
+      try { state.canEdit = await state.store.store.canWrite(); } catch (_) { state.canEdit = false; }
+      driveStatus();
+      const skipped = (state.drive && state.drive.skipped) || [];
+      if (skipped.length) toast(`Passed over ${skipped.length} damaged snapshot${skipped.length === 1 ? '' : 's'} in Google Drive`);
+    } catch (e) {
+      state.driveError = driveProblem(e);
+      state.loaded.modes = state.loaded.commands = true;
+      setStatus('Google Drive · not read', true);
+    }
+    render();
+  }
+
   readHash(); render();
   (async () => {
     const [db, user] = await Promise.all([window.claude?.use?.('db'), window.claude?.use?.('user')]);
@@ -916,6 +1018,16 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
       (async () => { try { const d = await db.doc('settings/storage').get(); return (d && d.exists ? d.data() : null) || { kind: 'db' }; } catch (_) { return { kind: 'db' }; } })(),
       new Promise(r => setTimeout(() => r({ kind: 'db' }), 4000)),
     ]);
+    if (state.storage.kind === 'drive') {
+      // The library lives in a Google Drive folder: never show the page's old collections.
+      const mcp = await window.claude?.use?.('mcp');
+      if (!globalThis.crypto?.subtle) { state.driveError = { text: 'This view cannot check files from Google Drive (it is not a secure page). Open the Kata Library page on claude.ai.' }; state.loaded.modes = state.loaded.commands = true; render(); return; }
+      if (!mcp) { state.driveError = { text: 'Sign in to claude.ai to see this library: it lives in a Google Drive folder.' }; state.loaded.modes = state.loaded.commands = true; setStatus('Google Drive · unavailable here', true); render(); return; }
+      let fileArgs = false;
+      try { fileArgs = !!(await mcp.listTools()).fileArgs; } catch (_) { fileArgs = false; }
+      state.store = driveStore(mcp, state.storage.folderId, fileArgs);
+      return loadDrive();
+    }
     try { state.canEdit = !!(user && await user.canEdit()); } catch (_) { state.canEdit = false; }
     let pending = 2; const timer = setTimeout(() => setStatus('Store is slow to answer. Data may be out of date.', true), 10000);
     const settle = () => { if (--pending === 0) { clearTimeout(timer); setStatus(state.canEdit ? 'Live · you can edit' : 'Live · read only'); } };

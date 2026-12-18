@@ -31,6 +31,7 @@ GitHub Actions minutes are not available for every push, so the workflow runs on
 - **The mod** (`hooks/register.tsx`, `types/`): add or change a test in `hooks/*.test.tsx` (`claude plugin test .`). Type-check it with `mise run typecheck`, which uses the installed Claude Code's declarations and says how to get them when your machine has none.
 - **The skills** (`skills/*/SKILL.md`): they are instructions for Claude, written in the second person, one procedure per section, with plain-text questions. Try the change in a session with `--plugin-dir`, or headless with `claude -p`, and say what you ran.
 - **The library format** (`schemas/library.schema.json`): keep version 1 valid; `schemas/samples/library-v2.json` should use every field.
+- **The Kata Library page** (`artifact/kata-library.html`): run `mise run test:page`, browser tests of the page with its own database and with a Google Drive folder (stand-in stores; it installs Playwright the first time).
 - **The steps library** (`library/examples.json`): run `node scripts/embed-examples.mjs` so the Kata Library page carries the change.
 - **Anything you can see** (band, pane, page): run `mise run media` and commit `docs/media/`; never edit those files by hand.
 
