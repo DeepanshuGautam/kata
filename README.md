@@ -160,6 +160,7 @@ Share the page with your team, and everyone with the plugin runs the same steps.
 | Block commit trailers | during-kata | `during-kata`, `always`, `never` |
 | Show the run band | on | the band above the prompt during a run |
 | Notify when a run waits or ends | on | native notifications through your terminal |
+| Open the pane when a run starts | on | opens the pane beside the chat when a run starts, where the terminal is wide enough for a side pane; elsewhere use `/kata-panel` |
 
 ### Commands
 
@@ -243,7 +244,7 @@ The `/kata` skill runs the steps and writes `.kata/state.json` in the project, w
 
 - **Band above the prompt:** the mode, the branch, the current step with its progress bar, a trail of every step, and the issue counts. Press *hide* to hide it.
 - **Status line:** the same headline in one line.
-- **Pane** (`/kata-panel`): every step with its status, duration, activity and note; every issue with severity, file and line, fixed or open; the last command; buttons to stop the run, show or hide the band, and refresh the library. With no run, it lists your modes and commands with their slash commands.
+- **Pane** (`/kata-panel`, or on its own when a run starts in a wide terminal): every step with its status, duration, activity and note; every issue with severity, file and line, fixed or open; the last command; buttons to stop the run, show or hide the band, and refresh the library. With no run, it lists your modes and commands with their slash commands.
 - **Toasts** when a run starts, a step ends and a run ends, plus a **native notification** when a run waits for you or finishes.
 - **Commit guard:** during a run, a `git commit` whose message carries `Co-Authored-By`, `Generated with` or `Signed-off-by` is refused. You can set this to always or never.
 
@@ -268,7 +269,7 @@ Kata has no server, collects nothing and sends no telemetry. The hooks module (`
 - **Adds to Claude's context** one short section with your Kata settings and the ids of your commands and modes, so Claude doesn't have to ask for them.
 - **Registers slash commands:** `/kata-panel`, `/kata-refresh`, `/kata` when plugin skills are namespaced, and one for each command or mode in your library that has a `slash` name. Each one only runs `/kata` with that id.
 - **Blocks** a `git commit` whose message carries `Co-Authored-By`, `Generated with` or `Signed-off-by`, or that adds a `--trailer`, during a run (or always, or never, per the setting). It reads only the commit's own message (`-m`, a heredoc, or the `-F` file), so a `grep` for those words chained after the commit doesn't trip it. If the check itself fails, the commit goes ahead.
-- **Shows** a band above the prompt, a status line, a pane, toasts, and a native notification through your terminal when a run waits for you or ends (turn it off with the notify setting).
+- **Shows** a band above the prompt, a status line, a pane (opened when a run starts, unless you turn that off), toasts, and a native notification through your terminal when a run waits for you or ends (turn it off with the notify setting).
 
 ### The mod in detail, for reviewers
 

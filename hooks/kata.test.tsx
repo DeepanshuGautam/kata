@@ -228,6 +228,32 @@ test('steps, pauses and the end of a run are announced', async ($, on) => {
   expect(seen.statuses[seen.statuses.length - 1]).toBeUndefined()
 })
 
+test('a run that starts opens the pane, unless autoPanel is off', async ($, on) => {
+  const world = newWorld()
+  const seen = newSeen()
+  engine(on, world, seen)
+  await start($)
+  expect(seen.opened).toEqual([])
+  setState(world, running())
+  await $.tool.call({ tool: 'Write', file_path: '/proj/.kata/state.json', content: '{}' })
+  expect(seen.opened).toEqual(['kata'])
+  // The same run going on does not open it again.
+  setState(world, { ...running(), current: 3 })
+  await $.tool.call({ tool: 'Write', file_path: '/proj/.kata/state.json', content: '{}' })
+  expect(seen.opened).toEqual(['kata'])
+})
+
+test('autoPanel=false leaves the pane closed when a run starts', { options: { autoPanel: false } }, async ($, on) => {
+  const world = newWorld()
+  const seen = newSeen()
+  engine(on, world, seen)
+  await start($)
+  setState(world, running())
+  await $.tool.call({ tool: 'Write', file_path: '/proj/.kata/state.json', content: '{}' })
+  expect(seen.toasts[0]).toMatch(/started/)
+  expect(seen.opened).toEqual([])
+})
+
 test('a state file written by anything, not only the Write tool, reaches the band within one tick', async ($, on) => {
   const world = newWorld()
   const seen = newSeen()
@@ -330,8 +356,10 @@ test('/kata-panel opens the pane and reports the headline', async ($, on) => {
   engine(on, world, seen)
   await start($)
 
-  const result = await $.command.run(typed('kata-panel'))
+  // A session that starts during a run opens the pane once (autoPanel); /kata-panel opens it again.
   expect(seen.opened).toEqual(['kata'])
+  const result = await $.command.run(typed('kata-panel'))
+  expect(seen.opened).toEqual(['kata', 'kata'])
   expect(result.text).toBe('Kata pane opened: ⛩ kata pr · 4/5 Fix every issue · 5/10 fixed ⎇ feat/logging')
 })
 

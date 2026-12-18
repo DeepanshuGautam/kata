@@ -62,6 +62,12 @@
       "title": "Notify when a run waits or ends",
       "description": "Send a native notification when a run pauses for your go-ahead and when it ends, so you can step away while it works.",
       "default": true
+    },
+    "autoPanel": {
+      "type": "boolean",
+      "title": "Open the pane when a run starts",
+      "description": "Open the Kata pane beside the chat when a run starts. Claude Code places it only where the terminal is wide enough for a side pane; elsewhere open it with /kata-panel.",
+      "default": true
     }
   }
 }

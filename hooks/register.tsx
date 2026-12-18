@@ -175,8 +175,11 @@ async function root($: EngineInterface): Promise<string> {
   return $.session.root()
 }
 
+/** What the person chose in /config for announcements: native notifications, and opening the pane when a run starts. */
+type Prefs = { notify: boolean; autoPanel: boolean }
+
 /** Re-reads the state file when it changed, mirrors it into $.state and announces transitions. */
-async function refresh($: EngineInterface, notify: boolean): Promise<void> {
+async function refresh($: EngineInterface, prefs: Prefs): Promise<void> {
   const path = `${await root($)}/${STATE_FILE}`
   const stat = await $.fs.stat(path).catch(() => undefined)
   if (!stat) {
@@ -201,15 +204,17 @@ async function refresh($: EngineInterface, notify: boolean): Promise<void> {
   const before = await read($, run)
   await update($, run, () => next)
   $.ui.status(isActive(next) ? headline(next, await read($, branch)) : undefined)
-  await announce($, before, next, notify)
+  await announce($, before, next, prefs)
 }
 
 /** Toasts for steps and runs, and a native notification when a run waits for the person or ends. */
-async function announce($: EngineInterface, before: KataState | null, now: KataState, notify: boolean): Promise<void> {
+async function announce($: EngineInterface, before: KataState | null, now: KataState, prefs: Prefs): Promise<void> {
   const name = now.modeName || now.mode
   const sameRun = before !== null && before.startedAt === now.startedAt
   if (isActive(now) && !(sameRun && isActive(before))) {
     $.ui.toast(`⛩ Kata ${name} started · ${now.steps.length} steps`)
+    // Unasked, the engine places the pane only where it fits beside the chat; elsewhere it waits for /kata-panel.
+    if (prefs.autoPanel) void $.ui.open({ id: PANE, title: 'Kata' }).catch(() => undefined)
   }
   if (sameRun) {
     now.steps.forEach((step, i) => {
@@ -220,7 +225,7 @@ async function announce($: EngineInterface, before: KataState | null, now: KataS
     })
   }
   const send = (text: string) => {
-    if (notify) void $.ui.notify(text, { title: `Kata ${name}` }).catch(() => undefined)
+    if (prefs.notify) void $.ui.notify(text, { title: `Kata ${name}` }).catch(() => undefined)
   }
   if (now.status === 'paused' && before?.status !== 'paused') {
     send(`Waiting for you after “${now.steps[now.current]?.title ?? 'a step'}”.`)
@@ -462,7 +467,7 @@ function runKata($: EngineInterface, name: string, args: string): void {
 // ----- registration ---------------------------------------------------------------------------
 
 export const register: Register = (on, options) => {
-  const notify = options.notify !== false
+  const prefs: Prefs = { notify: options.notify !== false, autoPanel: options.autoPanel !== false }
   const source = String(options.source ?? 'artifact')
   const artifactUrl = String(options.artifactUrl ?? '').trim()
   const useArtifact = source === 'artifact' && artifactUrl !== ''
@@ -474,7 +479,7 @@ export const register: Register = (on, options) => {
     await $.command.register({ name: 'kata-refresh', description: 'Pull the Kata library from its artifact now and re-register its slash commands' })
     await aliasKata($).catch(() => undefined)
     await refreshLibrary($).catch(() => undefined)
-    await refresh($, notify).catch(() => undefined)
+    await refresh($, prefs).catch(() => undefined)
     await refreshBranch($).catch(() => undefined)
     if (useArtifact) {
       // The first pull waits for the session to settle; the clock below pulls again every ten minutes.
@@ -484,7 +489,7 @@ export const register: Register = (on, options) => {
     let ticks = 0
     $.clock.every(2000, async () => {
       ticks += 1
-      await refresh($, notify).catch(() => undefined)
+      await refresh($, prefs).catch(() => undefined)
       await refreshLibrary($).catch(() => undefined)
       if (ticks % 5 === 0) await refreshBranch($).catch(() => undefined)
       const m = Math.floor(Date.now() / 60000)
@@ -546,7 +551,7 @@ export const register: Register = (on, options) => {
       }
     }
     const ran = await next(e)
-    await refresh($, notify).catch(() => undefined)
+    await refresh($, prefs).catch(() => undefined)
     if (/\bgit\b/.test(command)) await refreshBranch($).catch(() => undefined)
     return ran
   }).catch(($, e, next) => next(e))
@@ -554,7 +559,7 @@ export const register: Register = (on, options) => {
   // Any other tool (the skill's Write of the state file) refreshes the mirror promptly.
   on('tool.call', async ($, e, next) => {
     const ran = await next(e)
-    if (e.tool !== 'Bash') await refresh($, notify).catch(() => undefined)
+    if (e.tool !== 'Bash') await refresh($, prefs).catch(() => undefined)
     return ran
   })
 
