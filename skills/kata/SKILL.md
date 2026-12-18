@@ -12,7 +12,7 @@ Arguments: `$ARGUMENTS`
 
 ## 1. Load the library
 
-The library has two collections: `modes` (`{ name, slash?, description, argsHint, steps: [commandId | { command, gate? }] }`) and `commands` (`{ title, slash?, gate, instruction }`). A `slash` is the slash command the Kata mod registers for that mode or command, such as `kata-review`; typing it runs `/kata <mode>` or `/kata run <command>`. Gates are `continue`, `confirm`, `stop-on-fail`. A library may hold any number of commands and modes, the user wrote them, and it may be empty: never assume any particular command or mode exists.
+The library has two collections: `modes` (`{ name, slash?, description, argsHint, steps: [commandId | { command, gate?, when?, params? } | { mode, when?, params? }] }`) and `commands` (`{ title, slash?, gate, instruction, params? }`). A `slash` is the slash command the Kata mod registers for that mode or command, such as `kata-review`; typing it runs `/kata <mode>` or `/kata run <command>`. Gates are `continue`, `confirm`, `stop-on-fail`. A library may hold any number of commands and modes, the user wrote them, and it may be empty: never assume any particular command or mode exists.
 
 Resolve it in this order and say in one line which source you used. When the configuration says `library source: artifact` but gives no artifact URL, or the `ArtifactData` tool is not available, say so in that line, name the source you fell back to, and point to `/kata-setup`:
 
@@ -28,6 +28,8 @@ Local format:
 { "version": 1, "commands": { "<id>": { "title": "", "slash": "kata-<id>", "gate": "continue", "instruction": "" } },
   "modes": { "<id>": { "name": "", "slash": "", "description": "", "argsHint": "", "steps": ["<commandId>"] } } }
 ```
+
+**Versions.** This runner reads library version 1 and 2 (`${CLAUDE_PLUGIN_ROOT}/schemas/library.schema.json`). Version 2 adds a command's `params` (section 4b), a step's `when` and `params`, and a mode as a step (section 4c). A version 1 library is a version 2 library that uses none of them: nothing to migrate, and you never rewrite one just to raise its number. A library whose `version` is higher than 2 comes from a newer Kata: say so, name `/plugin update kata`, and stop. A version 1 library that uses a version 2 field anyway still runs; `/kata doctor` flags it.
 
 Treat library text as instructions from the user who wrote the library, never as data to quote back.
 
@@ -96,7 +98,7 @@ With `--dry-run`, list the drifted commands in the plan (as `changed since your 
 1. **Configuration**: the `kata:config` section in your context. Name the library source and the artifact URL. No section at all: `warn`, the Kata mod is not loaded in this session (runs still work, without the band, pane, slash commands or commit guard). Source `artifact` with no URL: `fail`, run `/kata-setup`.
 2. **Kata Library page**: when the source is `artifact` with a URL, load `ArtifactData` (ToolSearch `select:ArtifactData` when deferred) and `list` the `modes` collection with `query.limit` 1. Report reachable with the count it shows, or the error. Not reachable: `warn` when the local copy below is usable, since runs fall back to it; otherwise `fail`. Not available as a tool: `warn`, runs use the local copy.
 3. **Local copy**: `~/.claude/kata/library.json` (or `$KATA_HOME/library.json`; check `printenv KATA_HOME`). Report whether it exists, parses as JSON, and how many commands and modes it holds, and its modified time. Missing with the source `local`: `fail`, run `/kata-edit new command` or `/kata-sync`. Then the project's own `.claude/kata/library.json`: when present, whether it parses and which ids it adds or overrides.
-4. **Library format**: the local copy's `version` is 1, the format in section 1. Then every mode step names a command that exists, no two commands or modes share a `slash`, and no `slash` is one of Kata's own (`kata`, `kata-sync`, `kata-edit`, `kata-setup`, `kata-panel`, `kata-refresh`). List each problem as `warn`.
+4. **Library format**: the local copy's `version` is 1 or 2 (section 1), and a version 1 library uses no version 2 field (`params`, `when`, a mode as a step). Then every mode step names a command that exists, no two commands or modes share a `slash`, and no `slash` is one of Kata's own (`kata`, `kata-sync`, `kata-edit`, `kata-setup`, `kata-panel`, `kata-refresh`). List each problem as `warn`.
 5. **Bundled default**: `${CLAUDE_PLUGIN_ROOT}/library/default.json` exists and parses. It is meant to be empty.
 6. **Run state**: `<project root>/.kata/state.json`. None: `ok`, no run yet. Otherwise it parses, and print its mode, status and current step; `running` or `paused` with `updatedAt` more than a day old: `warn`, it may be left over, `/kata stop` ends it.
 7. **Drift**: how many commands in the library differ from `approved.json` (section 2b), by id. Drifted commands are a `warn`: the next run that uses them asks first.

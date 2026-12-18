@@ -5,6 +5,7 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
+- Library schema version 2: a command's `params` with defaults, a step's `when` condition and `params`, and a mode as a step. Version 1 libraries stay valid as they are; the runner reads both and stops on a newer version. `schemas/samples/library-v2.json` shows every new field and is checked by `mise run ci`.
 - Run journal: a finished run is kept in `.kata/runs/<id>.json` with a markdown report in `.kata/reports/<id>.md` (scope, steps with durations and notes, issues, verdict, pull request). `/kata history [N | ID]` lists past runs or prints a report.
 - Several runs at once: a run can stop to wait for something outside it (status `waiting`, with what it waits for), and starting another run parks it in `.kata/parked/`, one file per branch. `/kata resume [branch]` brings it back; `/kata status` and the pane's Waiting runs list the parked ones. Runs record the branch they started on.
 - Project libraries: a repository's `.claude/kata/library.json` overrides the user's library by id in that project, for runs, slash commands and the pane, which shows how many come from the project. `/kata-edit` asks which copy to change.
