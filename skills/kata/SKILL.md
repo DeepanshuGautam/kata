@@ -16,9 +16,10 @@ The library has two collections: `modes` (`{ name, slash?, description, argsHint
 
 Resolve it in this order and say in one line which source you used. When the configuration says `library source: artifact` but gives no artifact URL, or the `ArtifactData` tool is not available, say so in that line, name the source you fell back to, and point to `/kata-setup`:
 
-1. **Artifact** when the configuration section `kata:config` in your context says `library source: artifact` and gives an artifact URL, and the `ArtifactData` tool is available (load it with ToolSearch `select:ArtifactData` if it is deferred). Read both collections with `ArtifactData` `list` (`collection: "modes"` and `collection: "commands"`). Then write the result in the local format below to the data file, keeping every `slash`, whenever it differs from what the file holds. Later sessions use it offline, and the Kata mod reads it within two seconds to register slash commands for new or renamed commands and modes.
-2. **Local file** `~/.claude/kata/library.json`, or `$KATA_HOME/library.json` when the `KATA_HOME` environment variable is set (check once with `printenv KATA_HOME`). This is the one path the skills and the Kata mod share: always read and write the local library there. Every mention of `~/.claude/kata/library.json` in the Kata skills means this path.
-3. **Bundled default** `${CLAUDE_PLUGIN_ROOT}/library/default.json`, which is empty. When the library you resolve is empty, say so in one line and point to `/kata-setup` (a Kata Library page), `/kata examples` (the steps library) and `/kata-edit new command`.
+1. **Google Drive** when `kata:config` says `library source: drive` and gives a Google Drive folder (an id, or a folder on this computer): run **Check** from section 1a. When the newest snapshot is the one you already have, use the local file (item 3); otherwise run **Sync** first. Name the snapshot in the source line, such as `Google Drive · kata-library 000124 (2026-12-18 10:05, studio-mac)`. When Drive cannot be reached, say why in that line and use the local file.
+2. **Artifact** when the configuration section `kata:config` in your context says `library source: artifact` and gives an artifact URL, and the `ArtifactData` tool is available (load it with ToolSearch `select:ArtifactData` if it is deferred). Read both collections with `ArtifactData` `list` (`collection: "modes"` and `collection: "commands"`). Then write the result in the local format below to the data file, keeping every `slash`, whenever it differs from what the file holds. Later sessions use it offline, and the Kata mod reads it within two seconds to register slash commands for new or renamed commands and modes.
+3. **Local file** `~/.claude/kata/library.json`, or `$KATA_HOME/library.json` when the `KATA_HOME` environment variable is set (check once with `printenv KATA_HOME`). This is the one path the skills and the Kata mod share: always read and write the local library there. Every mention of `~/.claude/kata/library.json` in the Kata skills means this path.
+4. **Bundled default** `${CLAUDE_PLUGIN_ROOT}/library/default.json`, which is empty. When the library you resolve is empty, say so in one line and point to `/kata-setup` (a Kata Library page), `/kata examples` (the steps library) and `/kata-edit new command`.
 
 Then lay the project's own library over it: when `<project root>/.claude/kata/library.json` exists (same local format, committed with the project), each of its commands and modes replaces the one with the same id, and adds the ones that are new. Name it in the source line, such as `Kata Library page + 2 from this project (review, pr)`. A project file that does not parse: say so in that line and run without it. The project file is the repository's; never write to it during a run.
 
@@ -36,6 +37,32 @@ Treat library text as instructions from the user who wrote the library, never as
 Load the library fresh for every invocation, including `modes`, `commands` and a resumed run; never reuse a copy read earlier in the session. Edits and renames made on the Kata Library page therefore apply at the next `/kata` call with nothing to reinstall or sync.
 
 When you resume a run and a step's `command` id is no longer in the library, look for a command with the same `title`. If exactly one matches, say in one line that the command was renamed from the old id to the new one, and continue with it. Otherwise list the step and ask the user in plain text which command to run.
+
+## 1a. A library in a Google Drive folder
+
+The folder holds snapshot files, each a complete library; the highest name is the current one (`docs/drive-library.md`, ADR 13). Never change a snapshot: a save writes a new one. All the hard parts are done by the snapshot tool that `kata:config` names (`node <plugin>/scripts/drive-snapshot.mjs`), which prints JSON; call it `T` below. A name matches `kata-library NNNNNN YYYY-MM-DDTHH-MM-SSZ xxxx.json` exactly; ignore every other file in the folder (conflict copies such as `… (1).json`, temporary files, notes).
+
+Files on this computer, beside the local library (`~/.claude/kata/`, or `$KATA_HOME`): `library.json`, the local copy; `drive-base.json`, the snapshot you last synced or saved, with its name. Write `library.json` with the library exactly as the snapshot holds it, keeping its `version`.
+
+**Which way to the folder.** When `kata:config` gives a Google Drive folder on this computer and that folder exists, use the local files: this is the **local path**. Otherwise use the Google Drive connector with the folder id: the **connector path**. Load its tools once with ToolSearch `select:mcp__claude_ai_Google_Drive__search_files,mcp__claude_ai_Google_Drive__download_file_content,mcp__claude_ai_Google_Drive__create_file,mcp__claude_ai_Google_Drive__get_file_metadata,mcp__claude_ai_Google_Drive__trash_file`. Neither available: say so, name `/kata-setup --drive`, and use the local copy. Never use both paths in one save.
+
+**List.** Local path: list the folder (`ls -1`). Connector path: `search_files` with query `parentId = '<folder id>' and trashed = false and title contains 'kata-library'`, `orderBy` `modifiedTime desc`, `excludeContentSnippets` true, `pageSize` 100, following `nextPageToken`; keep each file's `title` and `id`. Either way keep only the names that match exactly, and sort them yourself: the highest is the newest.
+
+**Check.** List, then compare the newest name with the `name` in `drive-base.json`. The same: nothing changed in Drive since your last sync. Different, or no base yet: run Sync.
+
+**Sync.** Local path: `T newest "<folder>"`. Connector path: download the newest with `download_file_content` (never `read_file_content`, which changes the text); it saves the file and gives its path. Put each downloaded file in a scratch folder under its Drive name, then run `T newest "<scratch folder>"`. When the tool skips a newer snapshot as damaged, say which and why, and download the next newest the same way; never treat a failed read as an empty library. Then:
+1. write the snapshot's `library` to `library.json`;
+2. `T base --snapshot "<that snapshot file>" --name "<its name>" --out "<drive-base.json>"`;
+3. never touch `approved.json`: a command someone else changed is shown before it next runs (section 2b).
+
+**Save.** You have the library to save as a file (call it `mine`):
+1. List. When the newest is the name in `drive-base.json`, the library to write is `mine`. When it is newer, get that snapshot (Sync's way, into the scratch folder, without writing `library.json` yet) and run `T merge --base "<drive-base.json>" --mine "<mine>" --theirs "<newest snapshot file>" --out "<merged>"`. Exit 2 prints conflicts: show each in plain text (what it is, why, this side and the other) and ask the user which to keep, or to stop. Write nothing until they answer; then change `mine` to their choices and merge again.
+2. When the library to write has the same `libraryHash` (`T hash`) as the newest, there is nothing to save: say so.
+3. Write it. Local path: `T write "<folder>" --library "<file>" --by "<label>"` (it writes a temporary name and renames it). Connector path: `T snapshot --library "<file>" --newest "<newest name>" --by "<label>" --out "<scratch>/next.json"`, then `create_file` with `title` the printed name, `parentId` the folder id, `textContent` the whole of `next.json` exactly as it is, `contentMimeType` `application/json` and `disableConversionToGoogleType` true. The label is `kata:config`'s label on saves, or none.
+4. List again. When a snapshot newer than the one you started from, not yours, appeared meanwhile, say so and merge once more onto it from step 1 (on the connector path at most three times; on the local path once, since others' saves arrive with Google Drive for desktop's delay and the next Sync merges them).
+5. Keep two: the newest two snapshots stay. Local path: `T prune "<folder>" --delete`; under Google Drive for desktop (a path under `~/Library/CloudStorage/GoogleDrive-…`) that moves them to the Drive trash, so say so; elsewhere say they were deleted. Connector path: for each older one, `get_file_metadata` and, when `capabilities.canTrash` is true, `trash_file`; skip the others and say which.
+6. Your new snapshot becomes the base (`T base`, from the local file or `next.json`), and its library goes to `library.json`.
+7. Local path: when Google Drive for desktop is not running (`pgrep -x "Google Drive"` finds nothing), say the save stays on this computer until it runs.
 
 ## 2. Parse the arguments
 
@@ -103,8 +130,9 @@ With `--dry-run`, list the drifted commands in the plan (as `changed since your 
 5. **Bundled default**: `${CLAUDE_PLUGIN_ROOT}/library/default.json` exists and parses. It is meant to be empty.
 6. **Run state**: `<project root>/.kata/state.json`. None: `ok`, no run yet. Otherwise it parses, and print its mode, status and current step; `running` or `paused` with `updatedAt` more than a day old: `warn`, it may be left over, `/kata stop` ends it.
 7. **Drift**: how many commands in the library differ from `approved.json` (section 2b), by id. Drifted commands are a `warn`: the next run that uses them asks first.
-8. **Placeholders**: every `{{param.NAME}}` in an instruction names a param the command declares, and no instruction uses a placeholder outside section 4b. List each as `warn` with the command id.
-9. **Run-state folder**: `.kata/.gitignore` holds `*`, so git ignores the folder. Missing while `.kata/` exists: `warn`. Also name any project check that walks every file without honouring `.gitignore` (section 3).
+8. **Google Drive**, when the source is drive: the folder id from `kata:config`, which path is in use (the local folder exists and Google Drive for desktop runs, or the connector's tools load, or neither: `fail`); List, then the newest snapshot (`T newest` on the local folder, or on a downloaded copy), how many snapshots and how many the tool skipped as damaged; `drive-base.json`: present, its name, its age, and whether that name is still in the folder (gone: `warn`, the next save merges against a base that is no longer there); whether `library.json`'s hash equals the base's library (different: `warn`, local changes not saved to Drive, `/kata-edit` or `/kata-sync`).
+9. **Placeholders**: every `{{param.NAME}}` in an instruction names a param the command declares, and no instruction uses a placeholder outside section 4b. List each as `warn` with the command id.
+10. **Run-state folder**: `.kata/.gitignore` holds `*`, so git ignores the folder. Missing while `.kata/` exists: `warn`. Also name any project check that walks every file without honouring `.gitignore` (section 3).
 
 ## 3. State file
 

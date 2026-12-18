@@ -51,6 +51,13 @@ A **conflict** is: the same id changed differently on both sides; deleted on one
 | The mod | reads the local files (no network) | only when `tool.check` says the call needs no prompt, as for `ArtifactData`; otherwise its Sync button runs `/kata-sync` |
 | The Kata Library page | no | the viewer's own connector through the page's `mcp` capability |
 
+## Measured on the real connector (2026-12-18)
+
+- A JSON file written with `create_file` (`textContent`, `application/json`, conversion off) arrives byte for byte, non-ASCII text included.
+- A new file appears in a `parentId` listing at once.
+- `read_file_content` renders a JSON file as text with Markdown escapes (`\[`), which breaks it: never use it for snapshots. `download_file_content` saves the exact bytes to a local file, which the snapshot tool then checks; the hash matched.
+- A file this connector created can be trashed (`capabilities.canTrash`).
+
 ## Consequences
 
 - Several accounts share one library with nothing but Drive access, and a Sync always shows the latest save.

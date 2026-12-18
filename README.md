@@ -162,6 +162,7 @@ Build your own the same way: a docs pass, a release, a migration, a bug triage. 
 | Source | When it is used |
 |---|---|
 | **Kata Library page** (claude.ai artifact) | When the library source is `artifact` and a page URL is set. `/kata-setup` makes one for you. Edit commands and modes there: reorder steps, add a mode as a step, give a step a condition, gate or params, declare a command's params, rename, set slash names, copy a run line, export and import JSON. |
+| **Google Drive folder** | When the library source is `drive`. Everyone whose Claude account can open the folder shares one library: `/kata-setup --drive <folder link>` connects it, `/kata-sync` picks up the newest, `/kata-edit` saves a new snapshot and merges with anyone who saved meanwhile. See [docs/drive-library.md](docs/drive-library.md). |
 | **Local file** `~/.claude/kata/library.json` (or `$KATA_HOME/library.json`) | The offline copy of the page, or your only library when the source is `local`. Edit it with `/kata-edit` or by hand. |
 | **Bundled** `library/default.json` | Empty: a fresh install, until either of the above exists. |
 
@@ -179,8 +180,11 @@ Share the page with your team, and everyone with the plugin runs the same steps.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| Library source | artifact | `artifact` or `local` |
+| Library source | artifact | `artifact`, `drive` or `local` |
 | Kata Library artifact URL | empty | the page holding your commands and modes (`/kata-setup` fills it in) |
+| Google Drive folder | empty | the folder holding a shared library, its link or id (`/kata-setup --drive` fills it in) |
+| Google Drive folder on this computer | empty | where Google Drive for desktop keeps that folder; Kata then reads and writes the files directly, faster than the connector |
+| Label on your saves | empty | a name such as a machine name on the snapshots you save; never an email address |
 | Block commit trailers | during-kata | `during-kata`, `always`, `never` |
 | Show the run band | on | the band above the prompt during a run |
 | Notify when a run waits or ends | on | native notifications through your terminal |
@@ -198,7 +202,7 @@ Share the page with your team, and everyone with the plugin runs the same steps.
 | `/kata resume [branch]` | Bring back a parked run, such as one that waited for CI, and continue it |
 | `/kata history [N \| ID]` | List past runs (mode, args, branch, status, duration, issues fixed), or print one run's report |
 | `/kata doctor` | Check the setup: settings, the Kata Library page, the local copy and its format, the run state, and which library a run would use |
-| `/kata-setup [URL] [--local]` | Create or connect your Kata Library page |
+| `/kata-setup [URL] [--local] [--drive FOLDER]` | Create or connect your Kata Library page, or a Google Drive folder shared by several accounts |
 | `/kata-edit …` | Create, change, rename or delete commands and modes, or `add example ID` from the steps library |
 | `/kata-sync [--from file]` | Pull the page into the local file, showing what changed |
 | `/kata-refresh` | Pull the page now and re-register slash commands |
@@ -317,6 +321,7 @@ Kata has no server, collects nothing and sends no telemetry. The hooks module (`
 
 - **Reads:** the run state file `<project>/.kata/state.json` and the parked runs in `<project>/.kata/parked/`, which the `/kata` skill writes; the project's own `.claude/kata/library.json` when it has one; the local library copy `~/.claude/kata/library.json` (or `$KATA_HOME/library.json`); the bundled `library/default.json`, which is empty; and, while the commit guard is on, the message file a `git commit -F` names.
 - **Writes:** only the local library copy, when it pulls your Kata Library page. The `/kata` skill writes the run state file and `approved.json` (each command as last run, for drift protection) through Claude's own tools.
+- **Reads and writes a Google Drive folder** you choose, when the library source is `drive`: the skills, through your own Google Drive connector or Google Drive for desktop. Each save is a new snapshot file carrying your library and, if you set one, your label; never an email address. Only the two newest stay; older ones go to the Drive trash.
 - **Reads your Kata Library page** on claude.ai through Claude Code's own `ArtifactData` tool, when you set its address in `/config`: at session start, every ten minutes and on `/kata-refresh`. It never asks for permission to do this. If the tool isn't available, or using it would ask, it uses the local copy instead.
 - **Runs** `git branch --show-current` (and `git rev-parse --short HEAD` on a detached head) in your project, to show the branch. Nothing else.
 - **Adds to Claude's context** one short section with your Kata settings and the ids of your commands and modes, so Claude doesn't have to ask for them.

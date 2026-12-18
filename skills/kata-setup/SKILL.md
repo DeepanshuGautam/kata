@@ -1,7 +1,7 @@
 ---
 name: kata-setup
 description: Set up Kata for this user. Publishes their own private Kata Library page on claude.ai and points the plugin at it, so commands and modes edited on the page reach every terminal session. Use for /kata-setup, or when the user asks to create or connect a Kata Library page.
-argument-hint: "[existing artifact URL] [--local]"
+argument-hint: "[existing artifact URL] [--local] [--drive FOLDER [--path LOCAL_FOLDER] [--label NAME]]"
 ---
 
 # Kata setup
@@ -12,6 +12,12 @@ You give the user a library of their own. Report each step in one line as you fi
 
 ## 1. Decide where the library lives
 
+- With `--drive FOLDER`: the library lives in a Google Drive folder that every Claude account with access to it can use (`docs/drive-library.md`). FOLDER is the folder's link or id; get the id with `node ${CLAUDE_PLUGIN_ROOT}/scripts/drive-snapshot.mjs folder-id "<FOLDER>"`. `--path` is where Google Drive for desktop keeps that folder on this computer (optional, faster); `--label` names your saves, such as a machine name (never an email address). Then:
+  1. List the folder as the `/kata` skill's section 1a says, by the path you will use. When it cannot be reached, say why and stop.
+  2. When the folder has no snapshot: ask in plain text whether to start the library empty or copy the current one (the local file, or the page you are connected to, read with `ArtifactData`) into the folder. Save that library as the first snapshot (section 1a's Save; with no base, step 1 writes it as is).
+  3. When it has snapshots and the local library is not empty and differs from the newest: say how they differ in a few lines, and ask whether to use the folder's library (the local one is replaced; offer to export it first) or to add the local commands and modes on top: write an empty library `{ "version": 1, "commands": {}, "modes": {} }` to a scratch file as the base and merge with the local library as `mine` and the folder's newest as `theirs`, so every item both hold differently is a conflict to settle; then Save.
+  4. Save the settings as in section 4 with `{"source":"drive","driveFolder":"<FOLDER as given>","drivePath":"<path or empty>","driveLabel":"<label or empty>"}`. With `--plugin-dir`, tell the user to set the three Google Drive fields and the source in `/config`, or `KATA_DRIVE_FOLDER` and `KATA_DRIVE_PATH` in the environment.
+  5. Sync (section 1a), so this computer's base is the folder's newest snapshot, and go to section 5. Tell the user that others who can open the folder run `/kata-setup --drive` with the same link, and that Sync (`/kata-sync`, or the Sync button) picks up the newest library.
 - With `--local`: the library stays in the local data file only. Create `~/.claude/kata/library.json` (or `$KATA_HOME/library.json` when `KATA_HOME` is set) as `{ "version": 1, "commands": {}, "modes": {} }` unless that file exists, set the plugin's `source` to `local` (section 4), and go to section 5.
 - With an artifact URL in the arguments: the user already has a Kata Library page. Skip section 2 and use that URL.
 - Otherwise, when the `kata:config` section of your context already gives an artifact URL, tell the user Kata is already connected to that page and ask in plain text whether to keep it or create a new one. Wait for the answer.
