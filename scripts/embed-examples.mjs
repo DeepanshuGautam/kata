@@ -1,5 +1,6 @@
-// Embeds library/examples.json (the steps library) into artifact/kata-library.html between its markers,
-// so the published page can offer the examples without reading the repository.
+// Embeds library/examples.json (the steps library) and the Google Drive library code (scripts/drive-snapshot-core.mjs
+// and scripts/drive-store.mjs, as one KataDrive object) into artifact/kata-library.html between their markers, so the
+// published page carries them without reading the repository.
 // Usage: node scripts/embed-examples.mjs          rewrite the page
 //        node scripts/embed-examples.mjs --check  exit 1 when the page is out of date
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -18,14 +19,28 @@ if (i < 0 || j < i) {
 }
 // JSON is valid JavaScript; escape "<" so no "</script>" can close the block.
 const body = JSON.stringify({ commands: examples.commands, modes: examples.modes }).replace(/</g, '\\u003c')
-const next = `${html.slice(0, i + begin.length)}${body}${html.slice(j)}`
+let next = `${html.slice(0, i + begin.length)}${body}${html.slice(j)}`
+
+// The Drive code: both modules without their import and export lines, wrapped so they share one scope.
+const strip = (src) => src.split('\n').filter(l => !/^import .* from /.test(l)).join('\n').replace(/^export (?=(const|function|async function) )/gm, '')
+const core = readFileSync(new URL('scripts/drive-snapshot-core.mjs', root), 'utf8')
+const store = readFileSync(new URL('scripts/drive-store.mjs', root), 'utf8')
+const exported = [...`${core}\n${store}`.matchAll(/^export (?:const|function|async function) (\w+)/gm)].map(m => m[1])
+const drive = `(() => {\n${strip(core)}\n${strip(store)}\nreturn { ${exported.join(', ')} };\n})()`.replace(/<\/script/gi, '<\\/script')
+const db = '/*DRIVE:BEGIN*/', de = '/*DRIVE:END*/'
+const k = next.indexOf(db), l = next.indexOf(de)
+if (k < 0 || l < k) {
+  console.error('kata-library.html has no DRIVE markers')
+  process.exit(1)
+}
+next = `${next.slice(0, k + db.length)}${drive}${next.slice(l)}`
 if (process.argv.includes('--check')) {
   if (next !== html) {
     console.error('artifact/kata-library.html is out of date: run node scripts/embed-examples.mjs')
     process.exit(1)
   }
-  console.log('steps library embedded and current')
+  console.log('steps library and Drive code embedded and current')
 } else {
   writeFileSync(page, next)
-  console.log(`embedded ${Object.keys(examples.commands).length} commands and ${Object.keys(examples.modes).length} modes`)
+  console.log(`embedded ${Object.keys(examples.commands).length} commands and ${Object.keys(examples.modes).length} modes, and the Drive code (${exported.length} names)`)
 }

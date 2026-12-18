@@ -157,6 +157,330 @@ ul.params{margin:0;padding-left:18px;font-size:14px}
   // The steps library: example commands and modes to copy into a library. Embedded from
   // library/examples.json by scripts/embed-examples.mjs; never part of anyone's library until copied.
   const EXAMPLES = /*EXAMPLES:BEGIN*/{"commands":{"read":{"title":"Read the plan","slash":"kata-read","gate":"continue","instruction":"Read, in this order, before writing any code: the repository's CLAUDE.md (or AGENTS.md, CONTRIBUTING.md and the README when there is none); the plan or issue the arguments name, which may be a file, an issue or pull request number (gh issue view), a URL, or the description itself; and, when CLAUDE.md says where plans or tasks live (a docs folder, a tracker, a notes vault), the plan and open tasks for this scope there. Then write a scope statement into the Kata state file: the pull request's goal in one sentence, the files you expect to touch, the acceptance criteria as a checklist, and what is explicitly out of scope. Print the scope statement to the user. When the arguments leave the goal unclear, ask in plain text before writing it. Do not write code in this step."},"implement":{"title":"Implement the scope","slash":"kata-implement","gate":"continue","instruction":"Implement only what the scope statement lists, following the architecture rules in CLAUDE.md and the plan's file layout. Add or update tests alongside the code. Do not add a dependency, change a public contract, or touch files outside the scope without asking the user in plain text first. Do not commit in this step."},"review":{"title":"Full self-review","slash":"kata-review","gate":"continue","instruction":"Review the whole change yourself: run git diff against the base branch and read every touched file in full. Do not invoke any review skill, slash command or subagent for this. Produce a numbered issue list covering correctness, missing or weak tests, architecture-rule violations (dependency direction, banned imports, logging rules), naming and API consistency, leftover debug code or TODOs, and documentation or localisation gaps. Each issue names the file and line, a severity (high, medium or low) and what to change. Record every issue in the Kata state file's issues list with status open, print the list, and end the step's note with the count. An empty list is a valid result only after you have read every touched file."},"fix":{"title":"Fix every issue","slash":"kata-fix","gate":"confirm","instruction":"Fix every open issue in the Kata state file's issues list, one at a time. Before each, set the step's activity to the issue you are on; after each, mark it fixed (or skipped with the reason in the chat) and update the step's progress to fixed out of the total. When an issue needs a product or design decision, ask the user in plain text (never a form or multiple-choice widget), wait for the answer, then continue. After fixing, run the review step once more on the new diff and add anything new it finds; repeat fix and review until no issue is open."},"verify":{"title":"Lint, tests, architecture check","slash":"kata-verify","gate":"stop-on-fail","instruction":"Run the project's checks: {{param.checks}}. Find the project's own commands from CLAUDE.md first, then its task runner or manifest (mise.toml, package.json scripts, Makefile, justfile, pyproject.toml, Cargo.toml, go.mod, Gradle or Xcode schemes), and say in one line which ones you are running and why. Skip a check the project does not have and say so. Keep the step's activity on the check that is running and its progress at checks passed out of checks run. Add each failure you cannot fix at once to the issues list. Fix failures and rerun until everything passes. Do not continue to the next step while any check fails; if a failure cannot be fixed inside the scope, or the checks cannot run on this machine, stop and report it to the user with the output.","params":{"checks":{"default":"the checks CLAUDE.md names, else the project's own lint, test and build commands","description":"What to run, such as `mise run ci` or `npm run lint && npm test`"}}},"commit":{"title":"Commit without trailers","slash":"kata-commit","gate":"continue","instruction":"Stage only the files in scope (never `git add -A` blindly; list what is staged). Commit with a Conventional Commits message: `type(scope): summary` under 72 characters, a blank line, then a body that says what changed and why. The message carries no trailers of any kind: no Co-Authored-By, no Generated-with, no Signed-off-by. The Kata hook blocks a commit that carries one; rewrite the message rather than bypassing the hook."},"acceptance":{"title":"Acceptance criteria and TODOs","slash":"kata-acceptance","gate":"continue","instruction":"Compare the result with the scope statement from the read step. For each acceptance criterion write met or not met with the evidence (file, test name, command output), keeping the step's progress at criteria met out of the total. List any TODO or task item from the plan that this PR was meant to close and whether it is closed. If anything is not met, add it to the issues list and return to the implement step for that item, then run the following steps again. When a vault or task tracker is configured in CLAUDE.md, close the matching task when CLAUDE.md says to: on acceptance (now), or on merge (leave it open and say it closes when the pull request merges). With no rule in CLAUDE.md, close it on merge. Record the table in the state file."},"pr":{"title":"Open the pull request","slash":"kata-pr","gate":"continue","instruction":"Push the branch and open the pull request with `gh pr create`. Title: the commit summary. Body, in this order: `## Summary` with three to six bullets of what changed; `## Description` with why the change is made, the design decisions taken, and what a reviewer should read first; `## Testing` with the commands run and their results; `## Checklist` with each acceptance criterion as a ticked or unticked box. No attribution footer or generated-by line. Print the PR URL, then mark the Kata run finished in the state file."},"pr-read":{"title":"Read the pull request","slash":"kata-pr-read","gate":"stop-on-fail","instruction":"Find the pull request named in the arguments (a number or a URL; with neither, the open pull request for the current branch). Run gh pr view with its title, body, author, base and head branches, linked issues and state, gh pr checks for CI, and gh pr diff for the change. Read the repository's CLAUDE.md and any CONTRIBUTING file: their rules are part of the review. If you reviewed this pull request before, read that review (gh api repos/{owner}/{repo}/pulls/{n}/reviews and its comments) and list the commits pushed since. Write the scope in one line: what the pull request says it does. Stop and say so if the pull request is closed, merged or cannot be found."},"pr-review":{"title":"Review every changed file","slash":"kata-pr-review","gate":"continue","instruction":"Note the branch you are on, check out the pull request's head with gh pr checkout, and read every changed file in full, not only the diff hunks, plus the code that calls what changed. Do not invoke any review skill, slash command or subagent. Record each finding in the Kata state file's issues with the file, the line on the pull request's side of the diff, a one-line title and a severity on the review scale: major for a bug, data loss, a security or privacy problem, a broken API contract or migration, new behaviour without tests, or a rule in CLAUDE.md broken; minor for edge cases, error handling, a misleading name, a missing doc or translation, or a test that does not test what it says; nit for style, wording, ordering or a simpler way to write the same thing. On a re-review, carry over the earlier findings, mark the ones the new commits fixed as fixed, and raise new findings only on new code. Print the findings grouped by severity and end the step's note with the counts, such as 2 major, 1 minor, 3 nits. No findings is a valid result only after you have read every changed file. When you are done, switch back to the branch you were on."},"pr-verdict":{"title":"Decide the verdict","slash":"kata-pr-verdict","gate":"confirm","instruction":"Decide from the open findings: any major means request changes; minors without a major mean comment, unless the project's CLAUDE.md says to approve with comments; only nits, or nothing, means approve. Set the verdict in the Kata state file. Draft the review: a short summary of what the pull request does and how well, the verdict and why, then one inline comment per finding on its file and line, starting with major:, minor: or nit:, saying what to change and why. Nits are optional suggestions. Show the whole draft. Post nothing in this step."},"pr-post":{"title":"Post the review","slash":"kata-pr-post","gate":"continue","instruction":"Post the review drafted in the previous step, as shown and approved, in one call: gh api repos/{owner}/{repo}/pulls/{n}/reviews with body (the summary), event (APPROVE, COMMENT or REQUEST_CHANGES from the verdict) and comments (path, line, side RIGHT, body for each finding). If the pull request is the user's own, GitHub refuses APPROVE and REQUEST_CHANGES: post it as COMMENT and say so. A comment whose line is not part of the diff goes into the summary instead. Print the review's URL. To draft without posting, run the mode with --skip pr-post."},"ci":{"title":"Wait for CI","slash":"kata-ci","gate":"stop-on-fail","params":{"wait":{"default":"20","description":"Minutes to wait for the checks before the run waits instead"}},"instruction":"Make sure the branch is pushed and find its pull request (gh pr view --json number,url,headRefName). Watch its checks with gh pr checks --watch --fail-fast, for at most {{param.wait}} minutes, keeping the step's activity on the check that is running. All passed: end the step with the pull request number and the checks that ran. A check failed: run gh run view --log-failed for it, add one issue per failure with the job, the file and line when the log shows them and the error, print the failing lines, and fail the step. Still running after {{param.wait}} minutes, or the repository has no checks you can wait on: do not keep the session busy. Set the run to waiting with waitingFor `CI on PR #\u003cn>` and say /kata resume continues here."},"merge":{"title":"Merge on green","slash":"kata-merge","gate":"confirm","params":{"carveouts":{"default":"user-facing text, translations, secrets or keys, database migrations, licences, CI or release workflows","description":"Changes that always need a person's review before merging"}},"instruction":"Merge the pull request only when it is ready. Check with gh pr view --json number,url,mergeable,mergeStateStatus,reviewDecision,files: every required check passed, it merges cleanly, and no review asks for changes. Then read the changed files' paths and diff against the carve-outs ({{param.carveouts}}). When the pull request touches any of them, do not merge: list each file and the carve-out it touches, say a person needs to review it, and end the step without merging. Otherwise merge with gh pr merge --squash --delete-branch, switch to the base branch and pull it, and print the merge commit. When CLAUDE.md names a task tracker or vault, mark the matching task done with the merge commit. Never merge with failing or pending checks, and never use --admin or skip a protection."}},"modes":{"pr":{"name":"PR implementation","description":"Read the plan, implement one PR's scope, self-review, fix, verify, commit without trailers, check acceptance, open an itemised PR.","argsHint":"\u003crelease or plan> \u003cPR scope>","steps":["read","implement","review","fix","verify","commit","acceptance","pr"]},"review-pr":{"name":"PR review","slash":"kata-review-pr","description":"Review someone's pull request: read it, review every changed file, sort findings into major, minor and nits, approve when only nits remain, request changes on any major, and post the review after you confirm.","argsHint":"\u003cPR number or URL>","steps":["pr-read","pr-review","pr-verdict","pr-post"]},"pr-ci":{"name":"PR to merge","slash":"kata-pr-ci","description":"The pr workflow, then CI and the merge: wait for the pull request's checks (the run waits instead of blocking when CI is slow), and merge on green unless the change touches a carve-out that needs a person's review.","argsHint":"\u003crelease or plan> \u003cPR scope>","steps":["read","implement","review","fix","verify","commit","acceptance","pr","ci","merge"]}}}/*EXAMPLES:END*/;
+  // A library in a Google Drive folder (ADR 13): the snapshot rules and the Drive store, embedded from
+  // scripts/drive-snapshot-core.mjs and scripts/drive-store.mjs by scripts/embed-examples.mjs.
+  const KataDrive = /*DRIVE:BEGIN*/(() => {
+// The pure rules of a Kata library kept in a Google Drive folder (docs/adr/0013-drive-library.md): snapshot
+// names and their order, the canonical form, what counts as a change, library and snapshot checks, the
+// three-way merge and retention. No Node and no I/O: the command-line tool (drive-snapshot.mjs) and the
+// Kata mod (hooks/register.tsx) both import it, each bringing its own SHA-256 for libraryHash.
+
+const NAME = /^kata-library (\d{6}) (\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z) ([0-9a-f]{4})\.json$/
+
+/** `{ sequence, time, random }` for a snapshot file name, or null for anything else (conflict copies, temp files). */
+function parseName(name) {
+  const m = NAME.exec(name)
+  return m ? { sequence: Number(m[1]), time: m[2], random: m[3] } : null
+}
+
+/** The file name for a new snapshot after `newest` (a file name or null), saved at `date`. */
+function nextName(newest, date = new Date(), random = Math.floor(Math.random() * 0x10000)) {
+  const seq = (newest ? parseName(newest)?.sequence ?? 0 : 0) + 1
+  const time = date.toISOString().replace(/\.\d+Z$/, 'Z').replace(/:/g, '-')
+  return `kata-library ${String(seq).padStart(6, '0')} ${time} ${random.toString(16).padStart(4, '0')}.json`
+}
+
+/** The newest snapshot among file names: the highest matching name. Others are ignored. */
+function newestName(names) {
+  return names.filter(n => parseName(n)).sort().pop() ?? null
+}
+
+const shortStep = (s) => (s && typeof s === 'object' && !Array.isArray(s) && Object.keys(s).length === 1 && typeof s.command === 'string' ? s.command : s)
+const sortKeys = (v) => Array.isArray(v) ? v.map(sortKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sortKeys(v[k])])) : v
+
+/** One command or mode as compared: no updatedAt, steps in shortest form. */
+function canonicalItem(item, isMode) {
+  if (!item || typeof item !== 'object') return item
+  const { updatedAt: _u, ...rest } = item
+  if (isMode && Array.isArray(rest.steps)) rest.steps = rest.steps.map(shortStep)
+  return rest
+}
+
+/** The library as compared and hashed: no updatedAt or exportedAt, steps in shortest form, keys sorted. */
+function canonical(library) {
+  const { exportedAt: _e, ...lib } = library
+  const strip = (coll, isMode) => Object.fromEntries(Object.entries(coll ?? {}).map(([id, d]) => [id, canonicalItem(d, isMode)]))
+  return JSON.stringify(sortKeys({ ...lib, commands: strip(lib.commands, false), modes: strip(lib.modes, true) }))
+}
+
+
+const sameItem = (a, b, isMode) => JSON.stringify(sortKeys(canonicalItem(a, isMode))) === JSON.stringify(sortKeys(canonicalItem(b, isMode)))
+
+/** Problems with a library's shape and references: missing fields, steps naming nothing, shared slash names. */
+function libraryProblems(lib) {
+  const problems = []
+  if (!lib || typeof lib !== 'object' || typeof lib.commands !== 'object' || typeof lib.modes !== 'object') return ['not a library: it needs commands and modes']
+  if (![1, 2].includes(lib.version)) problems.push(`version ${lib.version} is not 1 or 2`)
+  const slashes = new Map()
+  const claim = (slash, who) => {
+    if (!slash) return
+    if (slashes.has(slash)) problems.push(`slash /${slash} is used by ${slashes.get(slash)} and ${who}`)
+    else slashes.set(slash, who)
+  }
+  for (const [id, c] of Object.entries(lib.commands)) {
+    if (!c || typeof c.title !== 'string' || typeof c.instruction !== 'string') problems.push(`command ${id} needs a title and an instruction`)
+    else claim(c.slash, `command ${id}`)
+  }
+  for (const [id, m] of Object.entries(lib.modes)) {
+    if (!m || typeof m.name !== 'string' || !Array.isArray(m.steps)) { problems.push(`mode ${id} needs a name and steps`); continue }
+    claim(m.slash, `mode ${id}`)
+    for (const s of m.steps) {
+      const step = typeof s === 'string' ? { command: s } : s ?? {}
+      if (step.mode !== undefined ? !lib.modes[step.mode] : !lib.commands[step.command]) problems.push(`mode ${id} has a step for ${step.mode !== undefined ? `mode ${step.mode}` : `command ${step.command}`}, which does not exist`)
+    }
+  }
+  return problems
+}
+
+/** The library inside a library file, a snapshot, or a drive-base file. */
+function libraryOf(doc) {
+  if (doc?.kata === 'library-snapshot') return doc.library
+  if (doc?.snapshot?.kata === 'library-snapshot') return doc.snapshot.library
+  return doc
+}
+
+/**
+ * Three-way merge: `mine` and `theirs` both started from `base`. Returns `{ library }`, or `{ conflicts }` when
+ * the two sides clash: the same item changed differently, one deleted what the other changed, both added an id
+ * differently, or the result would break a reference or share a slash name.
+ */
+function merge(base, mine, theirs) {
+  const conflicts = []
+  const out = { version: Math.max(mine.version ?? 1, theirs.version ?? 1), commands: {}, modes: {} }
+  for (const [coll, isMode] of [['commands', false], ['modes', true]]) {
+    const ids = new Set([...Object.keys(base[coll] ?? {}), ...Object.keys(mine[coll] ?? {}), ...Object.keys(theirs[coll] ?? {})])
+    for (const id of [...ids].sort()) {
+      const b = base[coll]?.[id], m = mine[coll]?.[id], t = theirs[coll]?.[id]
+      const kind = coll === 'modes' ? 'mode' : 'command'
+      let pick
+      if (sameItem(m, b, isMode)) pick = t
+      else if (sameItem(t, b, isMode)) pick = m
+      else if (sameItem(m, t, isMode)) pick = m
+      else {
+        const why = b === undefined ? 'added by both, differently' : m === undefined ? 'deleted here, changed there' : t === undefined ? 'changed here, deleted there' : 'changed differently on both sides'
+        conflicts.push({ kind, id, why, mine: m ?? null, theirs: t ?? null })
+        continue
+      }
+      if (pick !== undefined) out[coll][id] = pick
+    }
+  }
+  if (conflicts.length) return { conflicts }
+  const problems = libraryProblems(out)
+  if (problems.length) return { conflicts: problems.map(why => ({ kind: 'library', id: null, why })) }
+  return { library: out }
+}
+
+/** The snapshot names past the newest `keep`. */
+function prunable(names, keep = 2) {
+  return names.filter(n => parseName(n)).sort().reverse().slice(keep).sort()
+}
+
+/** The folder id in a Google Drive folder link, or the value itself when it already is an id. */
+function folderId(value) {
+  const v = String(value ?? '').trim()
+  const m = /\/folders\/([\w-]+)/.exec(v) ?? /[?&]id=([\w-]+)/.exec(v)
+  if (m) return m[1]
+  return /^[\w-]{10,}$/.test(v) ? v : null
+}
+
+/** Problems with a snapshot's shape and name, and with its library; the caller checks libraryHash itself. */
+function snapshotShapeProblems(snap, name) {
+  const problems = []
+  if (!snap || snap.kata !== 'library-snapshot' || snap.format !== 1) return ['not a Kata library snapshot (format 1)']
+  if (name) {
+    const p = parseName(name)
+    if (!p) problems.push(`the name ${name} is not a snapshot name`)
+    else if (snap.sequence !== p.sequence) problems.push(`sequence ${snap.sequence} but the name says ${p.sequence}`)
+  }
+  if (typeof snap.libraryHash !== 'string' || !/^[0-9a-f]{64}$/.test(snap.libraryHash)) problems.push('libraryHash is missing')
+  return problems.concat(libraryProblems(snap.library))
+}
+
+/** How many commands and modes differ between two libraries, by the same rule the merge uses. */
+function countChanges(before, after) {
+  const count = (coll, isMode) => {
+    const ids = new Set([...Object.keys(before?.[coll] ?? {}), ...Object.keys(after?.[coll] ?? {})])
+    return [...ids].filter(id => !sameItem(before?.[coll]?.[id], after?.[coll]?.[id], isMode)).length
+  }
+  return { commands: count('commands', false), modes: count('modes', true) }
+}
+
+// A Kata library in a Google Drive folder, reached through a Google Drive connector's tools (ADR 13). No I/O of
+// its own: the caller passes `callTool(tool, input)` (the page's `mcp.callTool("Google Drive", …)`, resolving to
+// the call's payload) and `sha256(text)`. The Kata Library page embeds this module; node tests drive it with a
+// fake folder. Rules: names order snapshots; a damaged snapshot is passed over, never read as an empty library;
+// a save merges onto anyone who saved meanwhile (at most three times), writes nothing on a conflict or when
+// nothing changed, treats a write that failed ambiguously as done when the re-list shows its name, and keeps the
+// newest two snapshots.
+
+/** Snapshots above this many bytes go through the connector's file route; inline input is capped at 1 MiB. */
+const INLINE_LIMIT = 700 * 1024
+
+const AMBIGUOUS = new Set(['server_unavailable', 'upstream_error'])
+
+/** A downloaded file's text from a download_file_content payload, whichever form it takes; undefined when none reads. */
+function payloadText(payload) {
+  const fromBase64 = (b64) => new TextDecoder().decode(Uint8Array.from(atob(String(b64).replace(/\s+/g, '')), c => c.charCodeAt(0)))
+  const tryText = (t) => {
+    if (typeof t !== 'string' || !t.trim()) return undefined
+    const s = t.trim()
+    if (s.startsWith('{')) {
+      try {
+        const doc = JSON.parse(s)
+        if (doc.kata === 'library-snapshot') return s
+        if (typeof doc.content === 'string') return tryText(doc.content) ?? tryText(fromBase64(doc.content))
+      } catch { /* not JSON */ }
+      return undefined
+    }
+    try { return tryText(fromBase64(s)) } catch { return undefined }
+  }
+  if (payload && typeof payload === 'object') {
+    if (payload.kata === 'library-snapshot') return JSON.stringify(payload)
+    for (const key of ['content', 'base64Content', 'data', 'text']) {
+      if (typeof payload[key] === 'string') { const t = tryText(payload[key]) ?? (key !== 'text' ? safe(() => tryText(fromBase64(payload[key]))) : undefined); if (t) return t }
+    }
+    for (const block of Array.isArray(payload.content) ? payload.content : []) {
+      const r = block.resource ?? block
+      const t = (typeof r.blob === 'string' ? safe(() => tryText(fromBase64(r.blob))) : undefined) ?? tryText(r.text) ?? tryText(block.text)
+      if (t) return t
+    }
+    return undefined
+  }
+  return tryText(payload)
+}
+const safe = (f) => { try { return f() } catch { return undefined } }
+
+/** Applies `{ op: 'set' | 'delete', coll: 'commands' | 'modes', id, doc? }` changes to a copy of a library. */
+function applyChanges(library, changes) {
+  const out = { ...library, commands: { ...library.commands }, modes: { ...library.modes } }
+  for (const c of changes) {
+    if (c.op === 'delete') delete out[c.coll][c.id]
+    else out[c.coll][c.id] = c.doc
+  }
+  return out
+}
+
+const EMPTY = { version: 1, commands: {}, modes: {} }
+
+function createDriveStore({ callTool, sha256, folderId, label, fileArgs = false, now = () => new Date(), random }) {
+  let base = null // { name, library } the snapshot this page last read or wrote
+
+  const hashOf = async (library) => sha256(canonical(library))
+
+  async function list() {
+    const names = new Map()
+    let pageToken
+    do {
+      const payload = await callTool('search_files', {
+        query: `parentId = '${folderId}' and trashed = false and title contains 'kata-library'`,
+        orderBy: 'modifiedTime desc', excludeContentSnippets: true, pageSize: 100, ...(pageToken ? { pageToken } : {}),
+      })
+      for (const f of payload?.files ?? []) if (f?.title && f?.id && parseName(f.title)) names.set(f.title, f.id)
+      pageToken = payload?.nextPageToken
+    } while (pageToken)
+    return names // name -> id
+  }
+
+  /** The newest snapshot that passes its checks: `{ name, snapshot, skipped }`; throws when none does. */
+  async function newestValid(names) {
+    const skipped = []
+    for (const name of [...names.keys()].sort().reverse()) {
+      const text = payloadText(await callTool('download_file_content', { fileId: names.get(name) }).catch(e => ({ error: e })))
+      let snap
+      let problems
+      try {
+        snap = JSON.parse(text ?? '')
+        problems = snapshotShapeProblems(snap, name)
+        if (!problems.length && (await hashOf(snap.library)) !== snap.libraryHash) problems = ['libraryHash does not match the library']
+      } catch { problems = ['does not read or parse'] }
+      if (!problems.length) return { name, snapshot: snap, skipped }
+      skipped.push({ name, problems })
+    }
+    const err = new Error(skipped.length ? 'no snapshot in the folder passes its checks' : 'the folder has no snapshot yet')
+    err.code = skipped.length ? 'no_valid_snapshot' : 'empty'
+    err.skipped = skipped
+    throw err
+  }
+
+  return {
+    get base() { return base },
+
+    /** Reads the newest snapshot: `{ library, name, savedBy, skipped }`. An empty folder is an empty library. */
+    async load() {
+      const names = await list()
+      if (!names.size) { base = { name: null, library: EMPTY }; return { library: EMPTY, name: null, savedBy: null, skipped: [] } }
+      const r = await newestValid(names)
+      base = { name: r.name, library: r.snapshot.library }
+      return { library: r.snapshot.library, name: r.name, savedBy: r.snapshot.savedBy ?? null, skipped: r.skipped }
+    },
+
+    /** Whether this viewer may add files to the folder. */
+    async canWrite() {
+      const meta = await callTool('get_file_metadata', { fileId: folderId, excludeContentSnippets: true }).catch(() => null)
+      return meta?.capabilities?.canAddChildren !== false
+    },
+
+    /**
+     * Saves `changes` on top of the base. Resolves `{ written, merged, library, pruned, keptForOthers }`, or
+     * `{ conflicts }` (nothing written), or `{ written: null }` when the library would not change.
+     */
+    async save(changes) {
+      if (!base) await this.load()
+      let mine = applyChanges(base.library, changes)
+      const problems = libraryProblems(mine)
+      if (problems.length) return { conflicts: problems.map(why => ({ kind: 'library', id: null, why })) }
+      let merged = false
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const names = await list()
+        const newest = [...names.keys()].sort().pop() ?? null
+        let target = mine
+        if (newest && newest !== base.name) {
+          const theirs = await newestValid(names)
+          const m = merge(base.library, mine, theirs.snapshot.library)
+          if (m.conflicts) return { conflicts: m.conflicts }
+          target = m.library
+          merged = true
+          base = { name: theirs.name, library: theirs.snapshot.library }
+          mine = target
+        }
+        const hash = await hashOf(target)
+        // Nothing to write when the library equals the snapshot it would build on.
+        if (base.name && hash === (await hashOf(base.library))) return { written: null, merged, library: target }
+        const name = nextName(newest, now(), random)
+        const snapshot = { kata: 'library-snapshot', format: 1, sequence: parseName(name).sequence, savedAt: now().toISOString().replace(/\.\d+Z$/, 'Z'), basedOn: newest, libraryHash: hash, ...(label ? { savedBy: label } : {}), library: target }
+        const text = `${JSON.stringify(snapshot, null, 2)}\n`
+        const bytes = new TextEncoder().encode(text)
+        const input = { title: name, parentId: folderId, contentMimeType: 'application/json', disableConversionToGoogleType: true }
+        if (bytes.length > INLINE_LIMIT) {
+          if (!fileArgs) { const e = new Error('this library is too large to save from the page; save it from the terminal'); e.code = 'too_large'; throw e }
+          input.base64Content = { $file: { data: bytes, name: 'snapshot.json', type: 'application/json' } }
+        } else input.textContent = text
+        try {
+          await callTool('create_file', input)
+        } catch (e) {
+          if (!AMBIGUOUS.has(e?.code)) throw e
+          // The write may have landed anyway: the listing decides.
+          if (!(await list()).has(name)) throw e
+        }
+        const after = await list()
+        const rival = [...after.keys()].filter(n => n !== name && n > (newest ?? '') && (parseName(n)?.sequence ?? 0) >= snapshot.sequence)
+        base = { name, library: target }
+        if (rival.length && attempt < 2) { mine = target; continue }
+        const pruned = [], keptForOthers = []
+        for (const old of prunable([...after.keys()])) {
+          const meta = await callTool('get_file_metadata', { fileId: after.get(old), excludeContentSnippets: true }).catch(() => null)
+          if (meta?.capabilities?.canTrash) { await callTool('trash_file', { fileId: after.get(old) }).then(() => pruned.push(old), () => keptForOthers.push(old)) }
+          else keptForOthers.push(old)
+        }
+        return { written: name, merged, library: target, pruned, keptForOthers, rivals: rival }
+      }
+      return { written: base.name, merged, library: base.library, pruned: [], keptForOthers: [] }
+    },
+  }
+}
+
+return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProblems, libraryOf, merge, prunable, folderId, snapshotShapeProblems, countChanges, INLINE_LIMIT, payloadText, applyChanges, createDriveStore };
+})()/*DRIVE:END*/;
   const GATES = ['continue', 'confirm', 'stop-on-fail'];
   const RESERVED_SLASH = ['kata', 'kata-sync', 'kata-edit', 'kata-setup', 'kata-panel', 'kata-refresh'];
   const SLASH_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
