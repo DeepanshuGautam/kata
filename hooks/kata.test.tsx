@@ -324,6 +324,37 @@ test('the Stop run button runs /kata stop', async ($, on) => {
   await ui.unmount()
 })
 
+test('runs parked in .kata/parked are listed in the pane under Waiting runs', async ($, on) => {
+  const world = newWorld()
+  setState(world, running())
+  setFile(world, `${ROOT}/.kata/parked/feat-ci.json`, JSON.stringify({ ...running(), status: 'waiting', branch: 'feat/ci', waitingFor: 'CI on PR #3' }))
+  engine(on, world, newSeen())
+  await start($)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: 'Waiting runs' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /waiting for CI on PR #3 · \/kata resume feat\/ci/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a run that goes to waiting leaves the band and says what it waits for', async ($, on) => {
+  const world = newWorld()
+  const seen = newSeen()
+  setState(world, running())
+  engine(on, world, seen)
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  await start($)
+  setState(world, { ...running(), status: 'waiting', waitingFor: 'CI on PR #3' })
+  await $.tool.call({ tool: 'Write', file_path: '/proj/.kata/state.json', content: '{}' })
+  expect(seen.toasts).toContain('⛩ Kata PR implementation: waiting for CI on PR #3 · 5/10 issues fixed')
+  const band = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await band.find({ type: 'Text', text: /kata/ })).toBeUndefined()
+  await band.unmount()
+})
+
 test('a fresh install shows how to start: setup, the steps library, or a first command', async ($, on) => {
   engine(on, newWorld(), newSeen())
   await start($)

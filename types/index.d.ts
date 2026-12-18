@@ -42,7 +42,12 @@ export type KataState = {
   mode: string
   modeName: string
   args: string
-  status: 'running' | 'paused' | 'done' | 'stopped' | 'failed'
+  /** `waiting`: the run handed its work to something outside it (CI, a reviewer) and resumes with `/kata resume`. */
+  status: 'running' | 'paused' | 'waiting' | 'done' | 'stopped' | 'failed'
+  /** What a `waiting` run waits for, one line. */
+  waitingFor?: string
+  /** The git branch the run started on. */
+  branch?: string
   startedAt: string
   updatedAt: string
   current: number
@@ -52,6 +57,17 @@ export type KataState = {
   issues?: KataIssue[]
   /** Set by a review mode's verdict step. */
   verdict?: KataVerdict
+}
+
+/** A run parked in `.kata/parked/` while another run has the project: what the pane lists under Waiting. */
+export type KataParkedRun = {
+  file: string
+  mode: string
+  modeName: string
+  status: KataState['status']
+  branch?: string
+  waitingFor?: string
+  updatedAt: string
 }
 
 /** What the mod knows of the library: where it came from and what it offers as slash commands. */
@@ -71,6 +87,8 @@ declare module 'claude-code' {
       isBandHidden: boolean
       library: KataLibraryInfo | null
       branch: string | null
+      /** Runs parked in `.kata/parked/`, newest first. */
+      parked: KataParkedRun[]
       /** Minutes since the epoch, advanced by the mod's clock so elapsed times redraw. */
       minute: number
     }

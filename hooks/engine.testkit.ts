@@ -104,6 +104,11 @@ export function engine(on: On, world: World, seen: Seen, env: Record<string, str
     if (!f) throw new Error('ENOENT')
     return { value: f.text }
   })
+  on('fs.list', (_, e) => {
+    const dir = `${(e.path ?? ROOT).replace(/\/$/, '')}/`
+    const entries = [...world.files.entries()].filter(([p]) => p.startsWith(dir) && !p.slice(dir.length).includes('/'))
+    return { value: entries.map(([p, f]) => ({ name: p.slice(dir.length), kind: 'file' as const, size: f.text.length, mtimeMs: f.mtimeMs, isLink: false })) }
+  })
   on('fs.write', (_, e) => {
     seen.writes.push({ path: e.path, text: e.text })
     setFile(world, e.path, e.text)

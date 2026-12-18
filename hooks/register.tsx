@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { KataIssue, KataLibraryInfo, KataProgress, KataSeverity, KataState, KataStep, KataStepStatus, KataVerdict } from '../types'
+import type { KataIssue, KataLibraryInfo, KataParkedRun, KataProgress, KataSeverity, KataState, KataStep, KataStepStatus, KataVerdict } from '../types'
 
 // ---------------------------------------------------------------------------------------------
 // Kata mod. It never runs a step: the /kata skill does, writing <project>/.kata/state.json.
@@ -13,11 +13,14 @@ const PANE = 'kata'
 /** A project's own commands and modes, committed with it; they override the user's library by id. */
 const PROJECT_LIBRARY = '.claude/kata/library.json'
 const STATE_FILE = '.kata/state.json'
+/** Runs set aside while another run has the project, one file per run; `/kata resume` brings one back. */
+const PARKED_DIR = '.kata/parked'
 const run = atom({ plugin: 'kata', key: 'run' } as const, null)
 const isBandHidden = atom({ plugin: 'kata', key: 'isBandHidden' } as const, false)
 const library = atom({ plugin: 'kata', key: 'library' } as const, null)
 const branch = atom({ plugin: 'kata', key: 'branch' } as const, null)
 const minute = atom({ plugin: 'kata', key: 'minute' } as const, 0)
+const parked = atom({ plugin: 'kata', key: 'parked' } as const, [] as KataParkedRun[])
 
 const COMMIT = /\bgit\b[^|;&\n]*\bcommit\b/
 const TRAILER = /co-authored-by|generated[- ]with|generated-by|signed-off-by/i
@@ -182,6 +185,7 @@ type Prefs = { notify: boolean; autoPanel: boolean }
 
 /** Re-reads the state file when it changed, mirrors it into $.state and announces transitions. */
 async function refresh($: EngineInterface, prefs: Prefs): Promise<void> {
+  await refreshParked($)
   const path = `${await root($)}/${STATE_FILE}`
   const stat = await $.fs.stat(path).catch(() => undefined)
   if (!stat) {
@@ -207,6 +211,40 @@ async function refresh($: EngineInterface, prefs: Prefs): Promise<void> {
   await update($, run, () => next)
   $.ui.status(isActive(next) ? headline(next, await read($, branch)) : undefined)
   await announce($, before, next, prefs)
+}
+
+let parkedKey = ''
+
+/** Mirrors the runs parked in `.kata/parked/` into $.state when a file there was added, changed or removed. */
+async function refreshParked($: EngineInterface): Promise<void> {
+  const dir = `${await root($)}/${PARKED_DIR}`
+  const entries = await $.fs.list(dir).catch(() => [])
+  const files = entries.filter(f => f.kind === 'file' && f.name.endsWith('.json')).map(f => f.name).sort()
+  const stats = await Promise.all(files.map(f => $.fs.stat(`${dir}/${f}`).then(s => s.mtimeMs, () => 0)))
+  const key = files.map((f, i) => `${f}:${stats[i]}`).join('|')
+  if (key === parkedKey) return
+  parkedKey = key
+  const runs: KataParkedRun[] = []
+  for (const file of files) {
+    const text = await $.fs.read(`${dir}/${file}`).catch(() => undefined)
+    try {
+      const s = JSON.parse(String(text)) as KataState
+      if (!s || !Array.isArray(s.steps)) continue
+      runs.push({
+        file,
+        mode: s.mode,
+        modeName: s.modeName || s.mode,
+        status: s.status,
+        updatedAt: s.updatedAt,
+        ...(s.branch ? { branch: s.branch } : {}),
+        ...(s.waitingFor ? { waitingFor: s.waitingFor } : {}),
+      })
+    } catch {
+      // not a run
+    }
+  }
+  runs.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  await update($, parked, () => runs)
 }
 
 /** Toasts for steps and runs, and a native notification when a run waits for the person or ends. */
@@ -235,7 +273,7 @@ async function announce($: EngineInterface, before: KataState | null, now: KataS
   if (!isActive(now) && isActive(before)) {
     const c = issueCounts(now.issues)
     const found = severitySummary(now.issues)
-    const tail = (found ? ` · ${found}` : c.total ? ` · ${c.fixed}/${c.total} issues fixed` : '') + (now.verdict ? ` · ${now.verdict}` : '')
+    const tail = (now.status === 'waiting' && now.waitingFor ? ` for ${now.waitingFor}` : '') + (found ? ` · ${found}` : c.total ? ` · ${c.fixed}/${c.total} issues fixed` : '') + (now.verdict ? ` · ${now.verdict}` : '')
     $.ui.toast(`⛩ Kata ${name}: ${now.status}${tail}`)
     send(`Run ${now.status}${tail}.`)
   }
@@ -655,6 +693,7 @@ export const register: Register = (on, options) => {
     const info = await read($, library)
     const br = await read($, branch)
     const hidden = await read($, isBandHidden)
+    const waiting = await read($, parked)
     await read($, minute)
     const width = Math.max(24, e.props.bodyColumns ?? 60)
     const rule = '─'.repeat(Math.min(width, 60))
@@ -689,6 +728,19 @@ export const register: Register = (on, options) => {
       </Box>
     )
 
+    const waitingSection = waiting.length > 0 && (
+      <Box flexDirection="column">
+        <Text bold>Waiting runs</Text>
+        {waiting.map(w => (
+          <Text wrap="truncate-end">
+            <Text color="warning">⏸</Text> {w.mode}
+            {w.branch ? <Text color="suggestion"> ⎇ {w.branch}</Text> : ''}
+            <Text dimColor> · {w.status === 'waiting' && w.waitingFor ? `waiting for ${w.waitingFor}` : w.status} · /kata resume {w.branch || w.file.replace(/\.json$/, '')}</Text>
+          </Text>
+        ))}
+      </Box>
+    )
+
     if (!state) {
       return (
         <Box flexDirection="column" gap={1}>
@@ -697,6 +749,7 @@ export const register: Register = (on, options) => {
             <Text dimColor>No run in this project{br ? ` · ⎇ ${br}` : ''}.</Text>
             <Text dimColor>Start one with /kata MODE [args], or one step with its slash command.</Text>
           </Box>
+          {waitingSection}
           {librarySection}
           <Box gap={1}>
             <Button key="refresh" label="Refresh library" onPress={() => runKata($, 'kata-refresh', '')} />
@@ -791,6 +844,7 @@ export const register: Register = (on, options) => {
           )}
           <Button key="refresh" label="Refresh library" onPress={() => runKata($, 'kata-refresh', '')} />
         </Box>
+        {waitingSection}
         {librarySection}
       </Box>
     )
