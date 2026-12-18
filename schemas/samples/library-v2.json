@@ -1,0 +1,56 @@
+{
+  "version": 2,
+  "commands": {
+    "verify": {
+      "title": "Run the checks",
+      "gate": "stop-on-fail",
+      "instruction": "Run `{{param.check}}` in {{project.root}} and fix what fails.",
+      "params": {
+        "check": {
+          "default": "mise run ci",
+          "description": "The command that runs every check"
+        }
+      }
+    },
+    "docs": {
+      "title": "Update the docs",
+      "instruction": "Update the README for: {{run.scope}}."
+    },
+    "ship": {
+      "title": "Open the pull request",
+      "instruction": "Open the pull request. Previous step said: {{previous.note}}"
+    }
+  },
+  "modes": {
+    "check": {
+      "name": "Checks",
+      "steps": [
+        "verify"
+      ]
+    },
+    "release": {
+      "name": "Release",
+      "argsHint": "<scope>",
+      "steps": [
+        {
+          "mode": "check"
+        },
+        {
+          "command": "docs",
+          "when": "flag:docs"
+        },
+        {
+          "command": "verify",
+          "params": {
+            "check": "mise run test"
+          },
+          "when": "step:docs=done"
+        },
+        {
+          "command": "ship",
+          "gate": "confirm"
+        }
+      ]
+    }
+  }
+}
