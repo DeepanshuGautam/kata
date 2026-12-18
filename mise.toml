@@ -27,7 +27,7 @@ run = [
   "claude plugin test .",
   "npx --yes -p ajv-cli@5.0.0 -p ajv-formats@3.0.1 ajv validate --spec=draft2020 -c ajv-formats -s schemas/drive-snapshot.schema.json -r schemas/library.schema.json -d 'schemas/samples/drive/*.json'",
   "node scripts/drive-snapshot.mjs",
-  "node --test scripts/typecheck.test.mjs scripts/drive-snapshot.test.mjs",
+  "node --test scripts/typecheck.test.mjs scripts/drive-snapshot.test.mjs scripts/drive-store.test.mjs",
   "node scripts/typecheck.mjs --if-available",
 ]
 

@@ -38,7 +38,7 @@ jobs:
       - name: Plugin tests
         run: claude plugin test .
       - name: Script tests
-        run: node --test scripts/typecheck.test.mjs scripts/drive-snapshot.test.mjs
+        run: node --test scripts/typecheck.test.mjs scripts/drive-snapshot.test.mjs scripts/drive-store.test.mjs
       - name: Type-check (skipped when the runner has no Claude Code declarations)
         run: node scripts/typecheck.mjs --if-available
 
