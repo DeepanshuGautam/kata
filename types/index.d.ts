@@ -74,7 +74,10 @@ export type KataParkedRun = {
 
 /** What the mod knows of the library: where it came from and what it offers as slash commands. */
 export type KataLibraryInfo = {
-  source: 'artifact' | 'cache' | 'bundled'
+  source: 'artifact' | 'drive' | 'cache' | 'bundled'
+  /** The Google Drive snapshot the local copy came from, and who saved it, when the source is drive. */
+  snapshot?: string
+  snapshotBy?: string
   syncedAt?: string
   /** How many commands and modes come from the project's own `.claude/kata/library.json`. */
   fromProject?: number
