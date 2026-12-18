@@ -74,7 +74,7 @@ Skipped steps are part of the run: write them into the state file as `skipped` w
 
 ## 3. State file
 
-Path: `<project root>/.kata/state.json` (outside `.claude/`, which Claude Code guards as sensitive). Create the directory when missing, with a file `.kata/.gitignore` holding the single line `*`, so git ignores the folder without touching `.git` or the tracked `.gitignore`. Write the file with the Write tool so the mods pick up each change. Shape:
+Path: `<project root>/.kata/state.json` (outside `.claude/`, which Claude Code guards as sensitive). Create the directory when missing, with a file `.kata/.gitignore` holding the single line `*`, so git ignores the folder without touching `.git` or the tracked `.gitignore`. When you create the folder, look once at the project's checks (its `mise.toml` tasks, `package.json` scripts, `.pre-commit-config.yaml` and CLAUDE.md): when one walks every file without honouring `.gitignore`, such as a JSON or YAML validator or a formatter run on `.`, tell the user in one line that it should skip `.kata/` as it skips `.claude/`, and name the file to change. Do not change it yourself. Write the file with the Write tool so the mods pick up each change. Shape:
 
 ```json
 { "version": 1, "mode": "pr", "modeName": "PR implementation", "args": "<the arguments with the flags taken out>",

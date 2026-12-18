@@ -247,6 +247,8 @@ The `/kata` skill runs the steps and writes `.kata/state.json` in the project, w
 - **Toasts** when a run starts, a step ends and a run ends, plus a **native notification** when a run waits for you or finishes.
 - **Commit guard:** during a run, a `git commit` whose message carries `Co-Authored-By`, `Generated with` or `Signed-off-by` is refused. You can set this to always or never.
 
+**The `.kata/` folder.** Run state lives in `<project>/.kata/`, which holds its own `.gitignore` (`*`), so git, and tools that follow `.gitignore`, never see it. A check that walks every file of the repository without reading `.gitignore`, such as a JSON or YAML validator, a formatter or a licence scanner, should skip `.kata/` the way it skips `.claude/`: for example `.kata/` in `.prettierignore`, `--exclude .kata` on the command line, or the folder in the script's own ignore list. When the runner creates `.kata/` in a project with such a check, it says so once.
+
 Commands report progress in a generic way, so your own commands light up the same mods. A step that finds things records them as issues, a step that works through a list reports `done/total`, and a running step names its current activity. The review, fix, verify and acceptance commands in the steps library show the pattern.
 
 ## Compatibility
