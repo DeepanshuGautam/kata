@@ -10,6 +10,7 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 - Run text that placeholders bring into an instruction (`{{run.scope}}`, `{{previous.note}}`, `{{args}}`, params) is treated as data, never followed as an instruction.
 
 ### Added
+- CONTRIBUTING.md, a code of conduct, issue templates (something is wrong, an idea) and a pull request template.
 - `docs/adr/`: twelve records of Kata's design decisions (commands first-class, gates, library sources, skill and mod split, no network from the mod, plain-text questions, run state in `.kata/`, drift record, parked runs and journal, schema version 2, local CI, empty public library).
 - Steps library: the `ci` command (watch the pull request's checks; failures become issues with their logs; a slow CI makes the run wait), the `merge` command (merge on green, stop for a person's review when the change touches a carve-out) and the `pr-ci` mode that adds both to the `pr` workflow. Both take params (`wait`, `carveouts`).
 - The Kata Library page edits version 2 libraries: a step's condition, gate override and params; a mode as a step (from the Add step picker); a command's params. Every run line has a Copy button, Export writes version 2 when the library uses it, and Import takes a pasted library (new and replaced counts, second click to write).

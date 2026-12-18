@@ -1,0 +1,46 @@
+# Contributing to Kata
+
+Thanks for helping. Kata is a Claude Code plugin: a runner skill, three helper skills, a hooks module (the mod) and the Kata Library page. Changes of any size are welcome, from a typo to a new example mode.
+
+## Before you start
+
+- Open an issue first for anything bigger than a fix, so we can agree on the shape before you write it.
+- Read [docs/adr](docs/adr/README.md): the design decisions, and why. A change that reverses one adds a record.
+- Read the threat notes in [SECURITY.md](SECURITY.md). Kata runs instructions people write, so changes to the runner and the mod are read with that in mind.
+
+## Set up
+
+```
+git clone https://github.com/DeepanshuGautam/kata.git
+cd kata
+claude --plugin-dir .        # a session with your checkout loaded, in any sandbox repository
+```
+
+[mise](https://mise.jdx.dev) runs the tasks; Node 24 is pinned in `mise.toml`.
+
+## Check your change
+
+```
+mise run ci          # validate --strict, library schemas, the embedded steps library, the tests
+```
+
+GitHub Actions minutes are not available for every push, so the workflow runs only when started by hand. Run `mise run ci` before you open a pull request and paste its result under Testing.
+
+- **The mod** (`hooks/register.tsx`, `types/`): add or change a test in `hooks/*.test.tsx` (`claude plugin test .`). Type-check it too: see `.claude/CLAUDE.md`.
+- **The skills** (`skills/*/SKILL.md`): they are instructions for Claude, written in the second person, one procedure per section, with plain-text questions. Try the change in a session with `--plugin-dir`, or headless with `claude -p`, and say what you ran.
+- **The library format** (`schemas/library.schema.json`): keep version 1 valid; `schemas/samples/library-v2.json` should use every field.
+- **The steps library** (`library/examples.json`): run `node scripts/embed-examples.mjs` so the Kata Library page carries the change.
+- **Anything you can see** (band, pane, page): run `mise run media` and commit `docs/media/`; never edit those files by hand.
+
+## Conventions
+
+- Commits: [Conventional Commits](https://www.conventionalcommits.org), and no trailers of any kind (no Co-Authored-By, Generated-with or Signed-off-by). Kata's own commit guard refuses them during a run.
+- Pull requests: the template's sections, Summary, Description, Testing and Checklist.
+- Docs: plain, short sentences. Update the README, CHANGELOG (under Unreleased) and SECURITY.md or PRIVACY.md when what Kata reads, writes or runs changes.
+- No secrets in the repository; settings go through `userConfig`.
+
+## Reporting a security problem
+
+See [SECURITY.md](SECURITY.md#reporting).
+
+By contributing you agree that your contribution is licensed under the [MIT license](LICENSE), and to follow the [code of conduct](CODE_OF_CONDUCT.md).

@@ -350,6 +350,7 @@ Every image and video in this README and on the website comes from `mise run med
 
 - **Website:** [deepanshugautam.com/apps/kata](https://www.deepanshugautam.com/apps/kata)
 - **Questions, bugs and ideas:** [GitHub Issues](https://github.com/DeepanshuGautam/kata/issues)
+- **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md)
 - **Security reports:** [SECURITY.md](SECURITY.md)
 - **What stays on your machine:** [PRIVACY.md](PRIVACY.md)
 - **Release notes:** [CHANGELOG.md](CHANGELOG.md)
