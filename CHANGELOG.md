@@ -4,6 +4,9 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+- The README explains the `.kata/` run-state folder and how a repository-wide check skips it; the runner says so once when it creates `.kata/` in a project whose checks walk every file.
+
 ### Fixed
 - The commit guard reads only the commit's own message (`-m`, a heredoc body, `--trailer`, or the `-F` file). A clean commit followed by a `grep` for trailer words in the same Bash call is no longer refused.
 
