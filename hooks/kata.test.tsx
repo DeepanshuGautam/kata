@@ -324,6 +324,17 @@ test('the Stop run button runs /kata stop', async ($, on) => {
   await ui.unmount()
 })
 
+test('a step expanded from another mode shows where it came from in the pane', async ($, on) => {
+  const world = newWorld()
+  const base = running()
+  setState(world, { ...base, steps: base.steps.map((s, i) => (i === 4 ? { ...s, via: 'check' } : s)) })
+  engine(on, world, newSeen())
+  await start($)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: '· check' })).toBeDefined()
+  await ui.unmount()
+})
+
 test('runs parked in .kata/parked are listed in the pane under Waiting runs', async ($, on) => {
   const world = newWorld()
   setState(world, running())

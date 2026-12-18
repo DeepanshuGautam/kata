@@ -268,6 +268,17 @@ The `/kata` skill runs the steps and writes `.kata/state.json` in the project, w
 
 A mode's step can set a param for that step (`{ "command": "verify", "params": { "check": "mise run test" } }`), and a run can set one for all its steps: `/kata pr "logging" --param check="npm test"`. `--dry-run` shows each value and where it came from.
 
+**Modes inside modes, and conditions.** A step can be another mode, `{ "mode": "check" }`, which runs that mode's steps in its place, so a shared sequence lives in one mode and many modes reuse it. A step can carry a `when` condition, checked when the run reaches it; when it is false, the step is skipped with a note:
+
+```json
+"steps": [ { "mode": "check" },
+           { "command": "docs", "when": "param:docs=yes" },
+           { "command": "fix", "when": "issues:open" },
+           { "command": "pr", "when": "step:verify=done and not branch:release/*" } ]
+```
+
+Conditions read `args`, `param:NAME[=VALUE]`, `step:ID=done|failed|skipped`, `issues:open|none` and `branch:NAME` (with `*` for a prefix), joined with `and`, `or` and `not`.
+
 **Journal and reports.** Every finished run is kept in `.kata/runs/` and summed up in a markdown report in `.kata/reports/`: the scope, each step with its duration and note, the issues and how they ended, and the pull request. `/kata history` lists them; `/kata history 2026-12-18T10` prints one.
 
 **Several runs at once.** A run can wait for something outside it, such as CI on the pull request it opened; it then leaves the band and shows under *Waiting runs* in the pane. Start the next run meanwhile, and Kata parks the waiting one in `.kata/parked/`, one file per branch. `/kata resume feat/ci` brings it back and goes on where it stopped.

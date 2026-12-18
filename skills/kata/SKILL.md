@@ -50,7 +50,7 @@ When you resume a run and a step's `command` id is no longer in the library, loo
 - `run <command> [args]` → run that single command (section 4) with a one-step run whose `mode` is `run` and `modeName` is the command title.
 - `<mode> [args]` → run the whole mode. An unknown mode or command: list the available ids and stop.
 
-Before running, take the flags out of the arguments (section 2a). What is left is the run's `args`.
+Before running, take the flags out of the arguments (section 2a). What is left is the run's `args`. Then expand any mode used as a step (section 4c).
 
 If `.kata/state.json` exists with `status` `running`, `paused` or `waiting`, ask the user in plain text whether to **resume** it from its current step, **restart** it, or **park** it and start this run (section 3a), and wait. Never use a form or multiple-choice widget for this. Skip the question with `--dry-run` (it writes nothing) and with `--from` (it is a restart from that step; say so in one line).
 
@@ -99,7 +99,7 @@ With `--dry-run`, list the drifted commands in the plan (as `changed since your 
 1. **Configuration**: the `kata:config` section in your context. Name the library source and the artifact URL. No section at all: `warn`, the Kata mod is not loaded in this session (runs still work, without the band, pane, slash commands or commit guard). Source `artifact` with no URL: `fail`, run `/kata-setup`.
 2. **Kata Library page**: when the source is `artifact` with a URL, load `ArtifactData` (ToolSearch `select:ArtifactData` when deferred) and `list` the `modes` collection with `query.limit` 1. Report reachable with the count it shows, or the error. Not reachable: `warn` when the local copy below is usable, since runs fall back to it; otherwise `fail`. Not available as a tool: `warn`, runs use the local copy.
 3. **Local copy**: `~/.claude/kata/library.json` (or `$KATA_HOME/library.json`; check `printenv KATA_HOME`). Report whether it exists, parses as JSON, and how many commands and modes it holds, and its modified time. Missing with the source `local`: `fail`, run `/kata-edit new command` or `/kata-sync`. Then the project's own `.claude/kata/library.json`: when present, whether it parses and which ids it adds or overrides.
-4. **Library format**: the local copy's `version` is 1 or 2 (section 1), and a version 1 library uses no version 2 field (`params`, `when`, a mode as a step). Then every mode step names a command that exists, no two commands or modes share a `slash`, and no `slash` is one of Kata's own (`kata`, `kata-sync`, `kata-edit`, `kata-setup`, `kata-panel`, `kata-refresh`). List each problem as `warn`.
+4. **Library format**: the local copy's `version` is 1 or 2 (section 1), and a version 1 library uses no version 2 field (`params`, `when`, a mode as a step). No mode reaches itself through mode steps, and every `when` reads in the grammar of section 4c. Then every mode step names a command that exists, no two commands or modes share a `slash`, and no `slash` is one of Kata's own (`kata`, `kata-sync`, `kata-edit`, `kata-setup`, `kata-panel`, `kata-refresh`). List each problem as `warn`.
 5. **Bundled default**: `${CLAUDE_PLUGIN_ROOT}/library/default.json` exists and parses. It is meant to be empty.
 6. **Run state**: `<project root>/.kata/state.json`. None: `ok`, no run yet. Otherwise it parses, and print its mode, status and current step; `running` or `paused` with `updatedAt` more than a day old: `warn`, it may be left over, `/kata stop` ends it.
 7. **Drift**: how many commands in the library differ from `approved.json` (section 2b), by id. Drifted commands are a `warn`: the next run that uses them asks first.
@@ -184,6 +184,25 @@ Before you carry out a step, fill in the placeholders of its instruction. Do it 
 | `{{previous.note}}` | the note of the last step that ran before this one, or `(none)` |
 
 A command declares its params with defaults: `"params": { "check": { "default": "mise run ci", "description": "The command that runs every check" } }`. A param's value is, first found: the step's own `params` in the mode, the run's `--param NAME=VALUE`, the command's `default`. A param with none of these: ask the user once in plain text for its value before the step starts. A `--param` that no step of the run uses: say so in one line. A placeholder this runner does not know, such as `{{param.typo}}` for an undeclared param, stays as written and you say so in one line. Write `\{{` for a literal `{{`.
+
+## 4c. Modes as steps and conditions
+
+**A mode as a step.** A step `{ "mode": "check" }` runs that mode's steps in its place. Expand every such step when the run starts, before the plan and the state file, so the run is one flat list of command steps: each expanded step records `"via": "check"` (or `"release › check"` when nested) in the state file, and the band and pane show them like any other step. The mode step's `params` apply to every step it expands to, below the inner step's own `params`. A mode step's `when` applies to all of its steps. A mode that reaches itself, directly or through others, or nesting deeper than five: say which modes form the chain, and stop before anything runs. An unknown mode id: stop, as for an unknown command.
+
+**Conditions.** A step's `when` decides, when the run reaches that step, whether it runs. False: the step becomes `skipped` with the note `when <condition> was false`, and the run goes on. Decide it at the moment the step is reached, because it can depend on what earlier steps did. The grammar, case-sensitive:
+
+| Term | True when |
+|---|---|
+| `args` | the run has arguments |
+| `param:NAME` | the param's value (section 4b) is set and is not `false`, `no`, `0` or empty |
+| `param:NAME=VALUE`, `param:NAME!=VALUE` | the param's value is, or is not, VALUE |
+| `step:ID=STATUS` | the last step for command ID so far ended `done`, `failed` or `skipped` |
+| `issues:open`, `issues:none` | the run's `issues` has an open one, or none open |
+| `branch:NAME` | the run's branch is NAME; `branch:feat/*` matches a prefix |
+
+Combine terms with `and` and `or` (`and` first), and put `not ` before a term. There are no brackets. A condition this grammar cannot read: treat it as false, and say so in the step's note.
+
+With `--dry-run`, show a mode step's expansion with its `via`, and each `when` as `when <condition>`, with `true` or `false` when the run's start already decides it (`args`, `param`, `branch`) and `decided when reached` otherwise.
 
 ## 5. Rules that always apply
 

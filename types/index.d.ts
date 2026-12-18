@@ -32,6 +32,8 @@ export type KataStep = {
   /** One line on what the running step is doing now. */
   activity?: string
   progress?: KataProgress
+  /** The mode this step came from when a mode ran another as a step, such as `release › check`. */
+  via?: string
 }
 
 export type KataLastCommand = { command: string; title: string; finishedAt: string; status: KataStepStatus }
