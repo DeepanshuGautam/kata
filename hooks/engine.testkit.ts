@@ -35,6 +35,8 @@ export type World = {
   /** Whether a command named `kata` already exists (the skill itself, un-namespaced). */
   hasPlainKata: boolean
   artifact?: { commands: Record<string, unknown>; modes: Record<string, unknown>; decision: 'allow' | 'ask' | 'deny' }
+  /** A Google Drive folder behind the connector: file name -> id and text; how the download answers. */
+  drive?: { files: Record<string, { id: string; text: string }>; decision: 'allow' | 'ask' | 'deny'; shape: 'base64' | 'wrapper' | 'resource' }
 }
 
 export type Seen = {
@@ -46,6 +48,8 @@ export type Seen = {
   opened: string[]
   writes: Array<{ path: string; text: string }>
   artifactCalls: number
+  /** Drive connector tools the mod called through the engine's MCP client. */
+  driveCalls: string[]
 }
 
 export const newWorld = (over: Partial<World> = {}): World => ({
@@ -56,7 +60,7 @@ export const newWorld = (over: Partial<World> = {}): World => ({
   ...over,
 })
 
-export const newSeen = (): Seen => ({ registered: [], kataRuns: [], toasts: [], notifications: [], statuses: [], opened: [], writes: [], artifactCalls: 0 })
+export const newSeen = (): Seen => ({ registered: [], kataRuns: [], toasts: [], notifications: [], statuses: [], opened: [], writes: [], artifactCalls: 0, driveCalls: [] })
 
 let clockMs = 1000
 export const setState = (world: World, state: KataState | null): void => {
@@ -135,9 +139,31 @@ export function engine(on: On, world: World, seen: Seen, env: Record<string, str
     return { text: '' }
   })
   on('tool.list', () => ({
-    value: world.artifact ? [{ name: 'ArtifactData', description: 'Artifact database', mcp: false }] : [],
+    value: [
+      ...(world.artifact ? [{ name: 'ArtifactData', description: 'Artifact database', mcp: false }] : []),
+      ...(world.drive ? ['search_files', 'download_file_content'].map(t => ({ name: `mcp__claude_ai_Google_Drive__${t}`, description: t, mcp: true })) : []),
+    ],
   }))
-  on('tool.check', () => ({ decision: world.artifact?.decision ?? 'deny' }))
+  on('tool.check', (_, e) => ({
+    decision: String((e as { tool?: unknown }).tool).startsWith('mcp__claude_ai_Google_Drive__') ? world.drive?.decision ?? 'deny' : world.artifact?.decision ?? 'deny',
+  }))
+  on('mcp.call', (_, e) => {
+    const d = world.drive
+    const call = e as { server: string; tool: string; args?: Record<string, unknown> }
+    if (!d || call.server !== 'claude_ai_Google_Drive') return { value: { content: [{ type: 'text', text: 'not connected' }], isError: true } }
+    seen.driveCalls.push(call.tool)
+    if (call.tool === 'search_files') {
+      const files = Object.entries(d.files).map(([title, f]) => ({ id: f.id, title }))
+      return { value: { content: [{ type: 'text', text: JSON.stringify({ files }) }], isError: false } }
+    }
+    const entry = Object.values(d.files).find(f => f.id === call.args?.fileId)
+    if (!entry) return { value: { content: [{ type: 'text', text: 'not found' }], isError: true } }
+    const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(entry.text)))
+    const content = d.shape === 'resource' ? [{ type: 'resource', resource: { uri: `googledrive://file/${entry.id}`, mimeType: 'application/json', blob: b64 } }]
+      : d.shape === 'wrapper' ? [{ type: 'text', text: JSON.stringify({ id: entry.id, mimeType: 'application/json', content: b64 }) }]
+      : [{ type: 'text', text: b64 }]
+    return { value: { content, isError: false } }
+  })
   on('tool.call', (_, e) => {
     if (e.tool === 'ArtifactData' && world.artifact) {
       seen.artifactCalls += 1

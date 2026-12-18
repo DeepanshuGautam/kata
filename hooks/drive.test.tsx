@@ -101,3 +101,61 @@ test('with the artifact as the source, a Drive folder in the environment is left
   expect(world.files.has(BASE)).toBe(false)
   expect(seen.writes.filter(w => w.path === CACHE)).toEqual([])
 })
+
+// ----- through the Google Drive connector (no folder on this computer) -----
+
+const REMOTE = { options: { source: 'drive', driveFolder: 'https://drive.google.com/drive/folders/1KataFolderId_abc', driveLabel: 'mac-a' } }
+
+async function remoteSnapshot(sequence: number, library: Library, by: string): Promise<[string, { id: string; text: string }]> {
+  const scratch = newWorld()
+  const name = await snapshot(scratch, sequence, library, by, null)
+  return [name, { id: `file-${sequence}`, text: scratch.files.get(`${FOLDER}/${name}`)?.text ?? '' }]
+}
+
+for (const shape of ['base64', 'wrapper', 'resource'] as const) {
+  test(`with permission, the connector brings in the newest snapshot (download as ${shape})`, REMOTE, async ($, on) => {
+    const world = newWorld()
+    const [name, file] = await remoteSnapshot(1, lib({ hello: 'Say hello' }), 'mac-b')
+    world.drive = { files: { [name]: file, 'notes.md': { id: 'n', text: 'x' } }, decision: 'allow', shape }
+    const seen = newSeen()
+    const clock = engine(on, world, seen)
+    await start($)
+    await clock.advance(3000)
+    // The pull runs off the clock; give its downloads and writes a moment to land.
+    await clock.advance(500)
+    await clock.advance(500)
+
+    expect(seen.driveCalls).toEqual(['search_files', 'download_file_content'])
+    expect(JSON.parse(world.files.get(CACHE)?.text ?? '{}').commands.hello.title).toBe('Say hello')
+    expect(JSON.parse(world.files.get(BASE)?.text ?? '{}').name).toBe(name)
+    expect(seen.registered).toContain('kata-hello')
+  })
+}
+
+test('when the connector would ask for permission the mod calls nothing, and /kata-refresh hands over to /kata-sync', REMOTE, async ($, on) => {
+  const world = newWorld()
+  const [name, file] = await remoteSnapshot(1, lib({ hello: 'Say hello' }), 'mac-b')
+  world.drive = { files: { [name]: file }, decision: 'ask', shape: 'base64' }
+  const seen = newSeen()
+  const clock = engine(on, world, seen)
+  await start($)
+  await clock.advance(3000)
+  expect(seen.driveCalls).toEqual([])
+  expect(world.files.has(BASE)).toBe(false)
+
+  const refreshed = await $.command.run({ command: 'kata-refresh', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } } as never)
+  expect((refreshed as { text?: string }).text).toContain('through /kata-sync (reading Google Drive would ask for permission)')
+  expect(seen.driveCalls).toEqual([])
+})
+
+test('a snapshot from the connector whose hash does not match is never taken in', REMOTE, async ($, on) => {
+  const world = newWorld()
+  const [name, file] = await remoteSnapshot(1, lib({ hello: 'Say hello' }), 'mac-b')
+  world.drive = { files: { [name]: { ...file, text: file.text.replace('Say hello', 'Tampered') } }, decision: 'allow', shape: 'base64' }
+  const seen = newSeen()
+  const clock = engine(on, world, seen)
+  await start($)
+  await clock.advance(3000)
+  expect(world.files.has(BASE)).toBe(false)
+  expect(world.files.has(CACHE)).toBe(false)
+})

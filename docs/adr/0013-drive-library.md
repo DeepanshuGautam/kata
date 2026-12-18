@@ -48,7 +48,7 @@ A **conflict** is: the same id changed differently on both sides; deleted on one
 | | Google Drive for desktop folder | Google Drive connector |
 |---|---|---|
 | Skills (`/kata`, `/kata-sync`, `/kata-edit`, `/kata-setup`) | read and write the local files | through the session's connector tools, which ask as any tool does |
-| The mod | reads the local files (no network) | only when `tool.check` says the call needs no prompt, as for `ArtifactData`; otherwise its Sync button runs `/kata-sync` |
+| The mod | reads the local files (no network) | `search_files` and `download_file_content`, only when `tool.check` says both need no prompt, then through the engine's MCP client; every ten minutes and on Sync; otherwise its Sync button runs `/kata-sync` |
 | The Kata Library page | no | the viewer's own connector through the page's `mcp` capability |
 
 ## Measured on the real connector (2026-12-18)
@@ -57,6 +57,7 @@ A **conflict** is: the same id changed differently on both sides; deleted on one
 - A new file appears in a `parentId` listing at once.
 - `read_file_content` renders a JSON file as text with Markdown escapes (`\[`), which breaks it: never use it for snapshots. `download_file_content` saves the exact bytes to a local file, which the snapshot tool then checks; the hash matched.
 - A file this connector created can be trashed (`capabilities.canTrash`).
+- Not yet measured: the exact blocks `download_file_content` returns to a mod through the engine's MCP client (the tool says base64). The mod accepts base64 text, a resource blob, a JSON wrapper with base64 `content`, or the text itself, and uses nothing whose hash does not match.
 
 ## Consequences
 
