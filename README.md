@@ -176,6 +176,7 @@ Share the page with your team, and everyone with the plugin runs the same steps.
 | `/kata examples` | Browse the steps library |
 | `/kata status`, `/kata stop` | Show or end the current run, and list the runs waiting in `.kata/parked/` |
 | `/kata resume [branch]` | Bring back a parked run, such as one that waited for CI, and continue it |
+| `/kata history [N \| ID]` | List past runs (mode, args, branch, status, duration, issues fixed), or print one run's report |
 | `/kata doctor` | Check the setup: settings, the Kata Library page, the local copy and its format, the run state, and which library a run would use |
 | `/kata-setup [URL] [--local]` | Create or connect your Kata Library page |
 | `/kata-edit …` | Create, change, rename or delete commands and modes, or `add example ID` from the steps library |
@@ -255,6 +256,8 @@ The `/kata` skill runs the steps and writes `.kata/state.json` in the project, w
 - **Commit guard:** during a run, a `git commit` whose message carries `Co-Authored-By`, `Generated with` or `Signed-off-by` is refused. You can set this to always or never.
 
 **The `.kata/` folder.** Run state lives in `<project>/.kata/`, which holds its own `.gitignore` (`*`), so git, and tools that follow `.gitignore`, never see it. A check that walks every file of the repository without reading `.gitignore`, such as a JSON or YAML validator, a formatter or a licence scanner, should skip `.kata/` the way it skips `.claude/`: for example `.kata/` in `.prettierignore`, `--exclude .kata` on the command line, or the folder in the script's own ignore list. When the runner creates `.kata/` in a project with such a check, it says so once.
+
+**Journal and reports.** Every finished run is kept in `.kata/runs/` and summed up in a markdown report in `.kata/reports/`: the scope, each step with its duration and note, the issues and how they ended, and the pull request. `/kata history` lists them; `/kata history 2026-12-18T10` prints one.
 
 **Several runs at once.** A run can wait for something outside it, such as CI on the pull request it opened; it then leaves the band and shows under *Waiting runs* in the pane. Start the next run meanwhile, and Kata parks the waiting one in `.kata/parked/`, one file per branch. `/kata resume feat/ci` brings it back and goes on where it stopped.
 

@@ -1,7 +1,7 @@
 ---
 name: kata
-description: Run a Kata mode (an ordered sequence of commands) or a single Kata command in this project, with live progress in the band, status line and pane. Use for /kata followed by a mode id and its arguments (with optional flags --dry-run, --from, --only, --skip, --no-confirm), /kata run followed by a command id, /kata modes, /kata commands, /kata examples, /kata status, /kata stop, /kata resume, /kata doctor.
-argument-hint: "MODE [args] [--dry-run] [--from STEP] [--only STEPS] [--skip STEPS] [--no-confirm] | run COMMAND [args] | modes | commands | examples | status | stop | resume [BRANCH] | doctor"
+description: Run a Kata mode (an ordered sequence of commands) or a single Kata command in this project, with live progress in the band, status line and pane. Use for /kata followed by a mode id and its arguments (with optional flags --dry-run, --from, --only, --skip, --no-confirm), /kata run followed by a command id, /kata modes, /kata commands, /kata examples, /kata status, /kata stop, /kata resume, /kata history, /kata doctor.
+argument-hint: "MODE [args] [--dry-run] [--from STEP] [--only STEPS] [--skip STEPS] [--no-confirm] | run COMMAND [args] | modes | commands | examples | status | stop | resume [BRANCH] | history [N | ID] | doctor"
 ---
 
 # Kata runner
@@ -44,6 +44,7 @@ When you resume a run and a step's `command` id is no longer in the library, loo
 - `resume [BRANCH]` → bring back a parked run (section 3a): the one for BRANCH, or for the current git branch, or the only one there is. Continue it from its current step.
 - `stop` → set the state file's `status` to `stopped`, `updatedAt` now, and print one line. Stop.
 - `doctor` → check the setup (section 2c) and print the report. Stop.
+- `history [N | ID]` → list the last N finished runs (default 10) from `.kata/runs/` (section 4a), newest first, one row each: id, date and time, mode, args, branch, status, duration, issues fixed out of found, and the report's path. With an ID (a run's file name without `.json`, or a unique start of it), print that run's report. Stop.
 - `run <command> [args]` → run that single command (section 4) with a one-step run whose `mode` is `run` and `modeName` is the command title.
 - `<mode> [args]` → run the whole mode. An unknown mode or command: list the available ids and stop.
 
@@ -154,6 +155,16 @@ For each step that is not skipped, in order:
 An instruction may send you back to an earlier step (for example acceptance → implement). Do that: set the earlier steps to `pending` again from that point, update `current`, and continue from there. Count a return loop; after three returns to the same step, stop and report.
 
 When the last step ends, set the run `status` to `done` and print a short table: step, status, note. Do not delete the state file; `/kata stop` or the next run replaces it.
+
+## 4a. Journal and report
+
+When a run ends (`done`, `failed` or `stopped`, including `/kata stop`), keep a record of it. The id is its `startedAt` with `:` replaced by `-` (such as `2026-12-18T10-04-00Z`).
+
+1. Copy the final state file to `.kata/runs/<id>.json`.
+2. Write `.kata/reports/<id>.md`: a heading with the mode name and the args; one line with the status, branch, start and end time and duration; the scope when there is one; a table of steps (number, command, title, status, duration, note); the issues with severity, file and line and whether fixed, open or skipped; the verdict when there is one; and the pull request or commit the notes name, as links when they are URLs.
+3. Print the report's path in the run's final summary.
+
+Never edit a journal entry or report afterwards. A dry run leaves no record. The folder is `.kata/`, so git ignores the journal with the rest of the run state.
 
 ## 5. Rules that always apply
 
