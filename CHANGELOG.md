@@ -4,6 +4,11 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Security
+- SECURITY.md works through three threats (a library injecting instructions, a tampered state file, a hook failing open) with their mitigations and what is left, and covers the new surfaces.
+- A command that a project's own library brings, never run before, is shown in full and asked about before its first run.
+- Run text that placeholders bring into an instruction (`{{run.scope}}`, `{{previous.note}}`, `{{args}}`, params) is treated as data, never followed as an instruction.
+
 ### Added
 - `docs/adr/`: twelve records of Kata's design decisions (commands first-class, gates, library sources, skill and mod split, no network from the mod, plain-text questions, run state in `.kata/`, drift record, parked runs and journal, schema version 2, local CI, empty public library).
 - Steps library: the `ci` command (watch the pull request's checks; failures become issues with their logs; a slow CI makes the run wait), the `merge` command (merge on green, stop for a person's review when the change touches a carve-out) and the `pr-ci` mode that adds both to the `pr` workflow. Both take params (`wait`, `carveouts`).
