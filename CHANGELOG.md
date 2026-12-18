@@ -5,6 +5,7 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
+- Run journal: a finished run is kept in `.kata/runs/<id>.json` with a markdown report in `.kata/reports/<id>.md` (scope, steps with durations and notes, issues, verdict, pull request). `/kata history [N | ID]` lists past runs or prints a report.
 - Several runs at once: a run can stop to wait for something outside it (status `waiting`, with what it waits for), and starting another run parks it in `.kata/parked/`, one file per branch. `/kata resume [branch]` brings it back; `/kata status` and the pane's Waiting runs list the parked ones. Runs record the branch they started on.
 - Project libraries: a repository's `.claude/kata/library.json` overrides the user's library by id in that project, for runs, slash commands and the pane, which shows how many come from the project. `/kata-edit` asks which copy to change.
 - Drift protection: the runner keeps each command's instruction and gate as last run in `approved.json` beside the local copy. When one has changed since, the run shows the difference and asks before it starts; `--dry-run` and `/kata doctor` list the changed commands. `/kata-edit` records the user's own edits.
