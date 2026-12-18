@@ -25,7 +25,9 @@ run = [
   "npx --yes -p ajv-cli@5.0.0 -p ajv-formats@3.0.1 ajv validate --spec=draft2020 -c ajv-formats -s schemas/library.schema.json -d schemas/samples/library-v2.json",
   "node scripts/embed-examples.mjs --check",
   "claude plugin test .",
-  "node --test scripts/typecheck.test.mjs",
+  "npx --yes -p ajv-cli@5.0.0 -p ajv-formats@3.0.1 ajv validate --spec=draft2020 -c ajv-formats -s schemas/drive-snapshot.schema.json -r schemas/library.schema.json -d 'schemas/samples/drive/*.json'",
+  "node scripts/drive-snapshot.mjs",
+  "node --test scripts/typecheck.test.mjs scripts/drive-snapshot.test.mjs",
   "node scripts/typecheck.mjs --if-available",
 ]
 

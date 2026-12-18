@@ -1,0 +1,71 @@
+{
+  "kata": "library-snapshot",
+  "format": 1,
+  "sequence": 1,
+  "savedAt": "2026-12-18T10:00:00Z",
+  "basedOn": null,
+  "libraryHash": "78af2f3f0eb480d45a489fc5c5e9bc62763ed3f34c5b1bf7c6dc4d3a74d8f208",
+  "savedBy": "mac-mini",
+  "library": {
+    "version": 2,
+    "commands": {
+      "verify": {
+        "title": "Run the checks",
+        "gate": "stop-on-fail",
+        "instruction": "Run `{{param.check}}` in {{project.root}} and fix what fails.",
+        "params": {
+          "check": {
+            "default": "mise run ci",
+            "description": "The command that runs every check"
+          }
+        }
+      },
+      "docs": {
+        "title": "Update the docs",
+        "instruction": "Update the README for: {{run.scope}}.",
+        "params": {
+          "docs": {
+            "default": "no",
+            "description": "yes to update the README in this run"
+          }
+        }
+      },
+      "ship": {
+        "title": "Open the pull request",
+        "instruction": "Open the pull request. Previous step said: {{previous.note}}"
+      }
+    },
+    "modes": {
+      "check": {
+        "name": "Checks",
+        "steps": [
+          "verify"
+        ]
+      },
+      "release": {
+        "name": "Release",
+        "argsHint": "<scope>",
+        "steps": [
+          {
+            "mode": "check"
+          },
+          {
+            "command": "docs",
+            "when": "param:docs=yes"
+          },
+          {
+            "command": "verify",
+            "params": {
+              "check": "mise run test"
+            },
+            "when": "step:docs=done and not branch:release/*"
+          },
+          {
+            "command": "ship",
+            "gate": "confirm"
+          }
+        ]
+      }
+    }
+  }
+}
