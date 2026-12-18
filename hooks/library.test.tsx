@@ -136,6 +136,25 @@ test('the example pr workflow, once in the library, registers its eight step com
   expect(seen.registered).toEqual(expect.arrayContaining(['kata-read', 'kata-implement', 'kata-review', 'kata-fix', 'kata-verify', 'kata-commit', 'kata-acceptance', 'kata-pr']))
 })
 
+test("a page whose library moved to Google Drive is not pulled, and kata:config says where it went", { options: { source: 'artifact', artifactUrl: URL } }, async ($, on) => {
+  const world = newWorld({
+    artifact: { decision: 'allow', commands: { docs: DOCS }, modes: { ship: SHIP }, settings: { storage: { kind: 'drive', folder: 'https://drive.google.com/drive/folders/1Moved', folderId: '1Moved' } } },
+  })
+  const seen = newSeen()
+  const clock = engine(on, world, seen)
+  on('prompt.compose', () => ({ sections: [] }))
+  await start($)
+  await clock.advance(3000)
+  await clock.advance(2000)
+
+  expect(seen.artifactCalls).toBe(1)
+  expect(seen.writes.find(w => w.path === CACHE)).toBeUndefined()
+  const composed = await $.prompt.compose({ model: 'm', promptModel: 'm', surfaces: ['terminal'], tools: [], outputStyle: null, traits: [] })
+  const config = composed.sections.find(s => s.id === 'kata:config')?.text ?? ''
+  expect(config).toContain('now lives in the Google Drive folder 1Moved')
+  expect(config).toContain('/kata-setup --drive 1Moved')
+})
+
 test('with the artifact configured and readable, the mod pulls it into the cache and registers its commands', { options: { source: 'artifact', artifactUrl: URL } }, async ($, on) => {
   const world = newWorld({
     artifact: { decision: 'allow', commands: { docs: { ...DOCS, updatedAt: '2026-11-15T00:00:00Z' } }, modes: { ship: { name: 'Ship it', slash: 'ship', steps: ['docs'] } } },
@@ -146,7 +165,7 @@ test('with the artifact configured and readable, the mod pulls it into the cache
   await clock.advance(3000)
   await clock.advance(2000)
 
-  expect(seen.artifactCalls).toBe(2)
+  expect(seen.artifactCalls).toBe(3) // the storage setting, then commands and modes
   const written = seen.writes.find(w => w.path === CACHE)
   expect(written).toBeDefined()
   expect(JSON.parse(written?.text ?? '{}')).toEqual({ version: 1, commands: { docs: DOCS }, modes: { ship: { name: 'Ship it', slash: 'ship', steps: ['docs'] } } })

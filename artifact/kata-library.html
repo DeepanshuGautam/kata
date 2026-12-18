@@ -495,7 +495,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     'confirm': 'Pause after this command and wait for the user before the next one.',
     'stop-on-fail': 'If this command reports a failure, end the run and report.'
   };
-  const state = { db: null, store: null, canEdit: false, modes: new Map(), commands: new Map(), sel: null, editing: false, draft: null, loaded: { modes: false, commands: false } };
+  const state = { db: null, store: null, storage: { kind: 'db' }, canEdit: false, modes: new Map(), commands: new Map(), sel: null, editing: false, draft: null, loaded: { modes: false, commands: false } };
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const slug = (s) => String(s).toLowerCase().trim().replace(/[^a-z0-9._~-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
@@ -911,6 +911,11 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     if (!db) { setStatus('Store unavailable in this view. Showing nothing to edit.', true); state.loaded.modes = state.loaded.commands = true; render(); return; }
     state.db = db;
     state.store = dbStore(db);
+    // Where the library lives: settings/storage, read once; a slow answer means the page's own database.
+    state.storage = await Promise.race([
+      (async () => { try { const d = await db.doc('settings/storage').get(); return (d && d.exists ? d.data() : null) || { kind: 'db' }; } catch (_) { return { kind: 'db' }; } })(),
+      new Promise(r => setTimeout(() => r({ kind: 'db' }), 4000)),
+    ]);
     try { state.canEdit = !!(user && await user.canEdit()); } catch (_) { state.canEdit = false; }
     let pending = 2; const timer = setTimeout(() => setStatus('Store is slow to answer. Data may be out of date.', true), 10000);
     const settle = () => { if (--pending === 0) { clearTimeout(timer); setStatus(state.canEdit ? 'Live · you can edit' : 'Live · read only'); } };

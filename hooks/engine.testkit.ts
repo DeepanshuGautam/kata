@@ -34,7 +34,7 @@ export type World = {
   kataName: string
   /** Whether a command named `kata` already exists (the skill itself, un-namespaced). */
   hasPlainKata: boolean
-  artifact?: { commands: Record<string, unknown>; modes: Record<string, unknown>; decision: 'allow' | 'ask' | 'deny' }
+  artifact?: { commands: Record<string, unknown>; modes: Record<string, unknown>; settings?: Record<string, unknown>; decision: 'allow' | 'ask' | 'deny' }
   /** A Google Drive folder behind the connector: file name -> id and text; how the download answers. */
   drive?: { files: Record<string, { id: string; text: string }>; decision: 'allow' | 'ask' | 'deny'; shape: 'base64' | 'wrapper' | 'resource' }
 }
@@ -168,7 +168,7 @@ export function engine(on: On, world: World, seen: Seen, env: Record<string, str
     if (e.tool === 'ArtifactData' && world.artifact) {
       seen.artifactCalls += 1
       const collection = String((e as { collection?: unknown }).collection)
-      const docs = collection === 'modes' ? world.artifact.modes : world.artifact.commands
+      const docs = collection === 'modes' ? world.artifact.modes : collection === 'settings' ? world.artifact.settings ?? {} : world.artifact.commands
       return { result: lines(docs), text: lines(docs) }
     }
     return { result: {} }

@@ -12,7 +12,7 @@ Local file: `~/.claude/kata/library.json` (or `$KATA_HOME/library.json` when `KA
 
 0. When `kata:config` says `library source: drive`: run **Sync** from the `/kata` skill's section 1a (`${CLAUDE_PLUGIN_ROOT}/skills/kata/SKILL.md`), but before it writes `library.json`, compare the snapshot's library with the local file and list the differences as in step 4. Then let Sync write, and end as in step 5, naming the snapshot (its name, when it was saved, its label). With `--from`, steps 1 to 5 apply and the result is not saved to Drive: say so and point to `/kata-edit`.
 1. Find the artifact URL in the `kata:config` section of your context. With `--from <path>`, read that JSON file instead of the artifact (the Kata Library page's **Export JSON** produces this format).
-2. Without `--from`: load the `ArtifactData` tool (ToolSearch `select:ArtifactData`) and `list` the `modes` and `commands` collections of the artifact. Convert them to the local format:
+2. Without `--from`: load the `ArtifactData` tool (ToolSearch `select:ArtifactData`) and `get` the page's storage setting (`collection` `settings`, `doc_id` `storage`). When its `kind` is `drive`, the page's library lives in that Google Drive folder: say so, do step 0 with its `folderId` instead of the page, and point to `/kata-setup --drive <folder>`. Otherwise `list` the `modes` and `commands` collections of the artifact. Convert them to the local format:
 
    ```json
    { "version": 1, "exportedAt": "<ISO>", "commands": { "<id>": { "title", "slash", "gate", "instruction" } },

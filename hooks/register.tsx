@@ -377,6 +377,15 @@ async function pullArtifact($: EngineInterface, url: string): Promise<'pulled' |
   const input = (collection: string) => ({ action: 'list', url, collection, query: { limit: 1000 } })
   const verdict = await $.tool.check({ tool: 'ArtifactData', input: input('commands') }).catch(() => undefined)
   if (!verdict || verdict.decision !== 'allow') return 'reading the artifact would ask for permission'
+  // A page whose library moved to a Google Drive folder keeps old collections behind: never run those.
+  const settings = await $.tool.call({ tool: 'ArtifactData', ...input('settings') } as never).then(r => documentsOf(r), () => undefined)
+  const storage = settings?.storage as { kind?: unknown; folder?: unknown; folderId?: unknown } | undefined
+  if (storage?.kind === 'drive') {
+    pageMovedTo = String(storage.folderId ?? storage.folder ?? '')
+    lastArtifactPull = Date.now()
+    return `the page's library lives in a Google Drive folder (${pageMovedTo}); run /kata-setup --drive ${pageMovedTo}`
+  }
+  pageMovedTo = ''
   const [commands, modes] = await Promise.all(
     ['commands', 'modes'].map(c => $.tool.call({ tool: 'ArtifactData', ...input(c) } as never).then(r => documentsOf(r), () => undefined)),
   )
@@ -403,6 +412,8 @@ async function pullArtifact($: EngineInterface, url: string): Promise<'pulled' |
 }
 
 let syncedAt: string | undefined
+/** The Drive folder a connected Kata Library page says its library moved to, when it says so. */
+let pageMovedTo = ''
 let librarySource: KataLibraryInfo['source'] = 'bundled'
 
 async function markSynced($: EngineInterface): Promise<void> {
@@ -851,6 +862,9 @@ export const register: Register = (on, options) => {
       lines.push(`- Drive snapshot tool: node ${$.plugin.root}/scripts/drive-snapshot.mjs`)
       if (driveSnapshot) lines.push(`- Drive snapshot the mod last synced: ${driveSnapshot.name}${driveSnapshot.by ? ` (saved by ${driveSnapshot.by})` : ''}`)
       if (source === 'drive' && !drive.folderId && !drive.path) lines.push('- warning: the library source is drive but no Google Drive folder is set; Kata falls back to the local file. Say so when you run /kata, and point to /kata-setup --drive.')
+    }
+    if (source === 'artifact' && pageMovedTo) {
+      lines.push(`- warning: the Kata Library page says its library now lives in the Google Drive folder ${pageMovedTo}; the page's own commands and modes are out of date. Do not run them: follow the folder (the /kata skill's section 1a) and point to /kata-setup --drive ${pageMovedTo}.`)
     }
     if (source === 'artifact' && !artifactUrl) {
       lines.push('- warning: the library source is artifact but no artifact URL is set; Kata falls back to the local file, else the bundled (empty) library. Say so when you run /kata, and point to /kata-setup.')
