@@ -177,3 +177,15 @@ test('applyChanges sets and deletes without touching the original', () => {
   assert.deepEqual(Object.keys(out.commands), [])
   assert.deepEqual(Object.keys(out.modes), ['m'])
 })
+
+test('a label given as a function is read at each save', async () => {
+  const d = fakeDrive()
+  let label = 'first'
+  const s = store(d, { label: () => label })
+  await s.save([{ op: 'set', coll: 'commands', id: 'a', doc: cmd('A') }])
+  label = 'second'
+  const r = await s.save([{ op: 'set', coll: 'commands', id: 'b', doc: cmd('B') }])
+  const saved = [...d.files.values()].map(f => JSON.parse(f.text))
+  assert.deepEqual(saved.map(x => x.savedBy).sort(), ['first', 'second'])
+  assert.match(r.written, /^kata-library 000002 /)
+})
