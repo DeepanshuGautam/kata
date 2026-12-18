@@ -174,7 +174,8 @@ Share the page with your team, and everyone with the plugin runs the same steps.
 | `/kata run COMMAND [args]` | Run one command |
 | `/kata modes`, `/kata commands` | List the library |
 | `/kata examples` | Browse the steps library |
-| `/kata status`, `/kata stop` | Show or end the current run |
+| `/kata status`, `/kata stop` | Show or end the current run, and list the runs waiting in `.kata/parked/` |
+| `/kata resume [branch]` | Bring back a parked run, such as one that waited for CI, and continue it |
 | `/kata doctor` | Check the setup: settings, the Kata Library page, the local copy and its format, the run state, and which library a run would use |
 | `/kata-setup [URL] [--local]` | Create or connect your Kata Library page |
 | `/kata-edit …` | Create, change, rename or delete commands and modes, or `add example ID` from the steps library |
@@ -255,6 +256,8 @@ The `/kata` skill runs the steps and writes `.kata/state.json` in the project, w
 
 **The `.kata/` folder.** Run state lives in `<project>/.kata/`, which holds its own `.gitignore` (`*`), so git, and tools that follow `.gitignore`, never see it. A check that walks every file of the repository without reading `.gitignore`, such as a JSON or YAML validator, a formatter or a licence scanner, should skip `.kata/` the way it skips `.claude/`: for example `.kata/` in `.prettierignore`, `--exclude .kata` on the command line, or the folder in the script's own ignore list. When the runner creates `.kata/` in a project with such a check, it says so once.
 
+**Several runs at once.** A run can wait for something outside it, such as CI on the pull request it opened; it then leaves the band and shows under *Waiting runs* in the pane. Start the next run meanwhile, and Kata parks the waiting one in `.kata/parked/`, one file per branch. `/kata resume feat/ci` brings it back and goes on where it stopped.
+
 Commands report progress in a generic way, so your own commands light up the same mods. A step that finds things records them as issues, a step that works through a list reports `done/total`, and a running step names its current activity. The review, fix, verify and acceptance commands in the steps library show the pattern.
 
 ## Compatibility
@@ -267,7 +270,7 @@ Commands report progress in a generic way, so your own commands light up the sam
 
 Kata has no server, collects nothing and sends no telemetry. The hooks module (`hooks/register.tsx`) is plain TypeScript, and so is everything else; nothing is compiled or minified.
 
-- **Reads:** the run state file `<project>/.kata/state.json`, which the `/kata` skill writes; the project's own `.claude/kata/library.json` when it has one; the local library copy `~/.claude/kata/library.json` (or `$KATA_HOME/library.json`); the bundled `library/default.json`, which is empty; and, while the commit guard is on, the message file a `git commit -F` names.
+- **Reads:** the run state file `<project>/.kata/state.json` and the parked runs in `<project>/.kata/parked/`, which the `/kata` skill writes; the project's own `.claude/kata/library.json` when it has one; the local library copy `~/.claude/kata/library.json` (or `$KATA_HOME/library.json`); the bundled `library/default.json`, which is empty; and, while the commit guard is on, the message file a `git commit -F` names.
 - **Writes:** only the local library copy, when it pulls your Kata Library page. The `/kata` skill writes the run state file and `approved.json` (each command as last run, for drift protection) through Claude's own tools.
 - **Reads your Kata Library page** on claude.ai through Claude Code's own `ArtifactData` tool, when you set its address in `/config`: at session start, every ten minutes and on `/kata-refresh`. It never asks for permission to do this. If the tool isn't available, or using it would ask, it uses the local copy instead.
 - **Runs** `git branch --show-current` (and `git rev-parse --short HEAD` on a detached head) in your project, to show the branch. Nothing else.
@@ -284,7 +287,7 @@ Everything below is in `hooks/register.tsx`, readable TypeScript.
 - **Tools it calls itself:** only `ArtifactData` with `action: "list"` on the `commands` and `modes` collections of the Kata Library page whose address you set in `/config`. It calls it at session start, every ten minutes and on `/kata-refresh`, and only after `tool.check` says the call is allowed without asking. It reads; it never writes to the page.
 - **Slash commands it runs itself:** `/kata` (or `/kata:kata`) with the arguments for the step or mode you just typed as one of your library's slash commands, for example `/kata-review x` runs `/kata run review x`; `/kata stop` when you press Stop run in the pane; `/kata-refresh` when you press Refresh library. Nothing else, and never on its own.
 - **Files it writes:** only `~/.claude/kata/library.json` (or `$KATA_HOME/library.json`), the local copy of your own Kata Library page. That file holds the commands and modes you wrote, which the `/kata` skill gives Claude as instructions; it is meant to be that, and it holds nothing else.
-- **Files it reads:** the run state file, the local library copy, the project's own `.claude/kata/library.json` when there is one, and the message file of a `git commit -F <file>` while the commit guard is on, to look for trailers. Nothing else.
+- **Files it reads:** the run state file and the parked runs beside it, the local library copy, the project's own `.claude/kata/library.json` when there is one, and the message file of a `git commit -F <file>` while the commit guard is on, to look for trailers. Nothing else.
 - **Environment it reads:** `HOME` and `KATA_HOME`, only to build that file's path. It reads no credential, token or key.
 - **What it sends, and where:** nothing leaves your machine through the mod. The page read goes through Claude Code's own `ArtifactData` tool to your own claude.ai page. Notifications go to your terminal through Claude Code's notification channel.
 - **What its hooks change:** `prompt.compose` appends one section, `kata:config`, with your Kata settings and the ids of your commands and modes; the system prompt is otherwise untouched. `command.run` answers `/kata-panel`, `/kata-refresh`, `/kata` (when the skill is namespaced) and your library's slash commands, and passes every other command on unchanged. `tool.call` on Bash refuses a `git commit` whose message carries a trailer during a run (per the setting) and passes every other call on unchanged; other `tool.call` events are only observed to refresh the display. `ui.render` draws only the band above the prompt (`AbovePrompt`) and its own pane (`Pane`, id `kata`). It never changes a permission mode, a setting or another tool's input.

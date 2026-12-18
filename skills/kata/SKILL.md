@@ -1,7 +1,7 @@
 ---
 name: kata
-description: Run a Kata mode (an ordered sequence of commands) or a single Kata command in this project, with live progress in the band, status line and pane. Use for /kata followed by a mode id and its arguments (with optional flags --dry-run, --from, --only, --skip, --no-confirm), /kata run followed by a command id, /kata modes, /kata commands, /kata examples, /kata status, /kata stop, /kata doctor.
-argument-hint: "MODE [args] [--dry-run] [--from STEP] [--only STEPS] [--skip STEPS] [--no-confirm] | run COMMAND [args] | modes | commands | examples | status | stop | doctor"
+description: Run a Kata mode (an ordered sequence of commands) or a single Kata command in this project, with live progress in the band, status line and pane. Use for /kata followed by a mode id and its arguments (with optional flags --dry-run, --from, --only, --skip, --no-confirm), /kata run followed by a command id, /kata modes, /kata commands, /kata examples, /kata status, /kata stop, /kata resume, /kata doctor.
+argument-hint: "MODE [args] [--dry-run] [--from STEP] [--only STEPS] [--skip STEPS] [--no-confirm] | run COMMAND [args] | modes | commands | examples | status | stop | resume [BRANCH] | doctor"
 ---
 
 # Kata runner
@@ -40,7 +40,8 @@ When you resume a run and a step's `command` id is no longer in the library, loo
 - `modes` → print a table of modes: id, how to run it (`/<slash>` or `/kata <id>`), name, number of steps, argument hint. Stop.
 - `commands` → print a table of commands: id, how to run it alone (`/<slash>` or `/kata run <id>`), title, gate, and the first sentence of the instruction. Stop.
 - `examples` → read the steps library `${CLAUDE_PLUGIN_ROOT}/library/examples.json`: example commands and modes people can copy into their own library. Print a table of its commands (id, title, gate, the first sentence of the instruction) and of its modes (id, name, steps). End with how to copy one: `/kata-edit add example ID` for a command or a mode (a mode brings its commands), or the Steps library on the Kata Library page. Examples are not part of the user's library and never run from here. Stop.
-- `status` → read `.kata/state.json` in the project root and print the mode, status, current step, each step's status, progress and note, and the issue counts. Stop.
+- `status` → read `.kata/state.json` in the project root and print the mode, status (with `waitingFor` when waiting), branch, current step, each step's status, progress and note, and the issue counts. Then list the runs parked in `.kata/parked/` (section 3a), one line each: mode, branch, status and what it waits for. Stop.
+- `resume [BRANCH]` → bring back a parked run (section 3a): the one for BRANCH, or for the current git branch, or the only one there is. Continue it from its current step.
 - `stop` → set the state file's `status` to `stopped`, `updatedAt` now, and print one line. Stop.
 - `doctor` → check the setup (section 2c) and print the report. Stop.
 - `run <command> [args]` → run that single command (section 4) with a one-step run whose `mode` is `run` and `modeName` is the command title.
@@ -48,7 +49,7 @@ When you resume a run and a step's `command` id is no longer in the library, loo
 
 Before running, take the flags out of the arguments (section 2a). What is left is the run's `args`.
 
-If `.kata/state.json` exists with `status` `running` or `paused`, ask the user in plain text whether to **resume** from its current step or **restart**, and wait. Never use a form or multiple-choice widget for this. Skip the question with `--dry-run` (it writes nothing) and with `--from` (it is a restart from that step; say so in one line).
+If `.kata/state.json` exists with `status` `running`, `paused` or `waiting`, ask the user in plain text whether to **resume** it from its current step, **restart** it, or **park** it and start this run (section 3a), and wait. Never use a form or multiple-choice widget for this. Skip the question with `--dry-run` (it writes nothing) and with `--from` (it is a restart from that step; say so in one line).
 
 ## 2a. Flags
 
@@ -106,7 +107,7 @@ Path: `<project root>/.kata/state.json` (outside `.claude/`, which Claude Code g
 
 ```json
 { "version": 1, "mode": "pr", "modeName": "PR implementation", "args": "<the arguments with the flags taken out>",
-  "status": "running", "startedAt": "<ISO>", "updatedAt": "<ISO>", "current": 0,
+  "status": "running", "branch": "<git branch --show-current at the start>", "startedAt": "<ISO>", "updatedAt": "<ISO>", "current": 0,
   "steps": [ { "command": "read", "title": "Read the plan", "status": "pending" } ],
   "lastCommand": { "command": "read", "title": "Read the plan", "finishedAt": "<ISO>", "status": "done" },
   "scope": "<one line from the read step, when the mode has one>",
@@ -120,11 +121,21 @@ A step may also carry `"activity": "<what you are doing now, one line>"` while i
 
 Write it: when the run starts (all steps `pending`, `current` 0, `issues` empty); when a step starts (`status: "running"`, `startedAt`); when a step ends (`done`, `failed` or `skipped`, `finishedAt`, a one-line `note`, `lastCommand`, `current` advanced, `activity` and a finished `progress` left as they are); when the run ends (`status` `done`, `failed` or `stopped`). Keep notes and activities to one line.
 
+A run can also stop to wait for something outside it: CI on the pull request it opened, a reviewer, a deploy. When a step's instruction says to wait for such a thing and it is not ready, leave that step `running`, set the run's `status` to `waiting` and `waitingFor` to one line (`CI on PR #3`), and end your turn with the line that resumes it: `/kata resume <branch>`. The band leaves the screen, and the next run parks this one (section 3a).
+
 Findings and progress, for any command:
 
 - When a step finds things to act on (review issues, failing checks, unmet criteria, TODOs), add each to `issues` with a short `id`, a one-line `title`, `file` and `line` when known, `severity` (`high`, `medium`, `low`, or `major`, `minor`, `nit` when the instruction uses that review scale), `status: "open"` and the finding step's command id as `step`. End the step's note with the count, such as `10 issues found`.
 - When a step works through items, whether `issues` or a list of its own, set its `progress` to `{ done, total, label }` and write the file after each item. When the items are the run's issues, `total` is the number of issues the step set out to handle, and each handled issue becomes `fixed` or `skipped` (say why in the chat).
 - Set `activity` when the step moves to a new piece of work, such as `fixing #6 in src/log.ts` or `running the test suite`. Do not write the file more than once for the same change.
+
+## 3a. Parked runs
+
+One project can have several runs on the go, such as one waiting for CI on its branch while the next pull request starts on another. `.kata/state.json` always holds the run this session works on; the others wait in `.kata/parked/`, one file per run named after its branch (`/` becomes `-`, such as `feat-ci.json`), in the same shape. The pane lists them under Waiting runs.
+
+- **Park:** when a new run starts and the state file holds a run that is `running`, `paused` or `waiting`, ask the user in plain text whether to **resume** it, **restart** it, or **park** it and start the new one. When it is `waiting`, or it is on another branch than the current one, park is the suggestion. To park, write the old run to `.kata/parked/<branch>.json` (when that file exists, ask before replacing it) and then start the new run in the state file.
+- **Resume:** `/kata resume [BRANCH]` parks the current run the same way when it is unfinished, then moves the parked file back into `.kata/state.json`, deletes it from `.kata/parked/`, sets `status` to `running` and continues from `current`. When the run's `branch` is not the current branch, say so and ask whether to switch to it first (`git switch`), then do as answered.
+- **Finished runs** are never parked: a run that is `done`, `failed` or `stopped` is simply replaced.
 
 ## 4. Run the steps
 
