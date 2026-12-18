@@ -10,6 +10,8 @@ import type { KataIssue, KataLibraryInfo, KataProgress, KataSeverity, KataState,
 // ---------------------------------------------------------------------------------------------
 
 const PANE = 'kata'
+/** A project's own commands and modes, committed with it; they override the user's library by id. */
+const PROJECT_LIBRARY = '.claude/kata/library.json'
 const STATE_FILE = '.kata/state.json'
 const run = atom({ plugin: 'kata', key: 'run' } as const, null)
 const isBandHidden = atom({ plugin: 'kata', key: 'isBandHidden' } as const, false)
@@ -263,7 +265,7 @@ type LibCommand = { title?: unknown; slash?: unknown; gate?: unknown; instructio
 type LibMode = { name?: unknown; slash?: unknown; steps?: unknown; description?: unknown; argsHint?: unknown }
 type Library = { version: 1; commands: Record<string, LibCommand>; modes: Record<string, LibMode> }
 
-let cacheMtime = -1
+let cacheKey = ''
 let lastArtifactPull = 0
 /** slash name -> what it runs, as `/kata <args>` */
 let slashTargets = new Map<string, { kind: 'command' | 'mode'; id: string }>()
@@ -346,7 +348,7 @@ async function pullArtifact($: EngineInterface, url: string): Promise<'pulled' |
     return 'unchanged'
   }
   await $.fs.write(path, text)
-  cacheMtime = -1
+  cacheKey = ''
   syncedAt = new Date().toISOString()
   return 'pulled'
 }
@@ -372,19 +374,31 @@ async function refreshLibrary($: EngineInterface): Promise<void> {
     const st = await $.fs.stat(path).catch(() => undefined)
     if (st && st.kind === 'file') newest = { path, mtime: st.mtimeMs, source: 'bundled' }
   }
-  if (!newest || newest.mtime === cacheMtime) return
-  cacheMtime = newest.mtime
+  if (!newest) return
+  // A project's own library, committed with it, overrides the user's by id.
+  const projectPath = `${await root($)}/${PROJECT_LIBRARY}`
+  const pst = await $.fs.stat(projectPath).catch(() => undefined)
+  const key = `${newest.mtime}|${pst && pst.kind === 'file' ? pst.mtimeMs : 0}`
+  if (key === cacheKey) return
+  cacheKey = key
   const text = await $.fs.read(newest.path).catch(() => undefined)
   const lib = typeof text === 'string' ? parseLibrary(text) : undefined
   if (!lib) return
+  const projectText = pst && pst.kind === 'file' ? await $.fs.read(projectPath).catch(() => undefined) : undefined
+  const project = typeof projectText === 'string' ? parseLibrary(projectText) : undefined
   if (newest.source === 'bundled') librarySource = 'bundled'
   else if (librarySource === 'bundled') librarySource = 'cache'
-  await registerLibrary($, lib)
+  await registerLibrary($, project ? layer(lib, project) : lib, project ? Object.keys(project.commands).length + Object.keys(project.modes).length : 0)
+}
+
+/** The user's library with a project's commands and modes laid over it, id by id. */
+function layer(user: Library, project: Library): Library {
+  return { version: 1, commands: { ...user.commands, ...project.commands }, modes: { ...user.modes, ...project.modes } }
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 
-async function registerLibrary($: EngineInterface, lib: Library): Promise<void> {
+async function registerLibrary($: EngineInterface, lib: Library, fromProject = 0): Promise<void> {
   const next = new Map<string, { kind: 'command' | 'mode'; id: string }>()
   const take = (slash: string, kind: 'command' | 'mode', id: string) => {
     const name = slash.trim()
@@ -406,6 +420,7 @@ async function registerLibrary($: EngineInterface, lib: Library): Promise<void> 
   const info: KataLibraryInfo = {
     source: librarySource,
     ...(syncedAt ? { syncedAt } : {}),
+    ...(fromProject ? { fromProject } : {}),
     modes: Object.entries(lib.modes)
       .map(([id, m]) => ({
         id,
@@ -510,7 +525,7 @@ export const register: Register = (on, options) => {
 
   on('command.run', { command: 'kata-refresh' }, async $ => {
     if (!useArtifact) {
-      cacheMtime = -1
+      cacheKey = ''
       await refreshLibrary($)
       const info = await read($, library)
       return { text: `Kata library re-read from the ${info?.source ?? 'bundled'} copy: ${info?.modes.length ?? 0} modes, ${info?.commands.length ?? 0} commands. Set the artifact URL in /config to pull from a Kata Library page.` }
@@ -578,7 +593,7 @@ export const register: Register = (on, options) => {
       lines.push('- warning: the library source is artifact but no artifact URL is set; Kata falls back to the local file, else the bundled (empty) library. Say so when you run /kata, and point to /kata-setup.')
     }
     if (info) {
-      lines.push(`- library as the mod last read it (${info.source}): modes ${info.modes.map(m => m.id).join(', ') || 'none'}; commands ${info.commands.map(c => c.id).join(', ') || 'none'}`)
+      lines.push(`- library as the mod last read it (${info.source}${info.fromProject ? ` + ${info.fromProject} from the project's ${PROJECT_LIBRARY}` : ''}): modes ${info.modes.map(m => m.id).join(', ') || 'none'}; commands ${info.commands.map(c => c.id).join(', ') || 'none'}`)
     }
     return { sections: [...result.sections, { id: 'kata:config', text: lines.join('\n'), scope: 'session' }] }
   })
@@ -649,7 +664,7 @@ export const register: Register = (on, options) => {
         <Text bold>Library</Text>
         <Text dimColor>
           {info.source === 'artifact' ? 'Kata Library artifact' : info.source === 'cache' ? 'local copy' : 'no library yet'}
-          {info.syncedAt ? ` · synced ${hhmm(info.syncedAt)}` : ''} · {info.modes.length} modes · {info.commands.length} commands
+          {info.syncedAt ? ` · synced ${hhmm(info.syncedAt)}` : ''}{info.fromProject ? ` + ${info.fromProject} from this project` : ''} · {info.modes.length} modes · {info.commands.length} commands
         </Text>
         {info.modes.length + info.commands.length === 0 && (
           <Box flexDirection="column">

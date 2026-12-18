@@ -58,6 +58,8 @@ export type KataState = {
 export type KataLibraryInfo = {
   source: 'artifact' | 'cache' | 'bundled'
   syncedAt?: string
+  /** How many commands and modes come from the project's own `.claude/kata/library.json`. */
+  fromProject?: number
   modes: { id: string; name: string; steps: number; slash?: string }[]
   commands: { id: string; title: string; gate: string; slash?: string }[]
 }

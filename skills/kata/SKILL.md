@@ -20,6 +20,8 @@ Resolve it in this order and say in one line which source you used. When the con
 2. **Local file** `~/.claude/kata/library.json`, or `$KATA_HOME/library.json` when the `KATA_HOME` environment variable is set (check once with `printenv KATA_HOME`). This is the one path the skills and the Kata mod share: always read and write the local library there. Every mention of `~/.claude/kata/library.json` in the Kata skills means this path.
 3. **Bundled default** `${CLAUDE_PLUGIN_ROOT}/library/default.json`, which is empty. When the library you resolve is empty, say so in one line and point to `/kata-setup` (a Kata Library page), `/kata examples` (the steps library) and `/kata-edit new command`.
 
+Then lay the project's own library over it: when `<project root>/.claude/kata/library.json` exists (same local format, committed with the project), each of its commands and modes replaces the one with the same id, and adds the ones that are new. Name it in the source line, such as `Kata Library page + 2 from this project (review, pr)`. A project file that does not parse: say so in that line and run without it. The project file is the repository's; never write to it during a run.
+
 Local format:
 
 ```json
@@ -91,7 +93,7 @@ With `--dry-run`, list the drifted commands in the plan (as `changed since your 
 
 1. **Configuration**: the `kata:config` section in your context. Name the library source and the artifact URL. No section at all: `warn`, the Kata mod is not loaded in this session (runs still work, without the band, pane, slash commands or commit guard). Source `artifact` with no URL: `fail`, run `/kata-setup`.
 2. **Kata Library page**: when the source is `artifact` with a URL, load `ArtifactData` (ToolSearch `select:ArtifactData` when deferred) and `list` the `modes` collection with `query.limit` 1. Report reachable with the count it shows, or the error. Not reachable: `warn` when the local copy below is usable, since runs fall back to it; otherwise `fail`. Not available as a tool: `warn`, runs use the local copy.
-3. **Local copy**: `~/.claude/kata/library.json` (or `$KATA_HOME/library.json`; check `printenv KATA_HOME`). Report whether it exists, parses as JSON, and how many commands and modes it holds, and its modified time. Missing with the source `local`: `fail`, run `/kata-edit new command` or `/kata-sync`.
+3. **Local copy**: `~/.claude/kata/library.json` (or `$KATA_HOME/library.json`; check `printenv KATA_HOME`). Report whether it exists, parses as JSON, and how many commands and modes it holds, and its modified time. Missing with the source `local`: `fail`, run `/kata-edit new command` or `/kata-sync`. Then the project's own `.claude/kata/library.json`: when present, whether it parses and which ids it adds or overrides.
 4. **Library format**: the local copy's `version` is 1, the format in section 1. Then every mode step names a command that exists, no two commands or modes share a `slash`, and no `slash` is one of Kata's own (`kata`, `kata-sync`, `kata-edit`, `kata-setup`, `kata-panel`, `kata-refresh`). List each problem as `warn`.
 5. **Bundled default**: `${CLAUDE_PLUGIN_ROOT}/library/default.json` exists and parses. It is meant to be empty.
 6. **Run state**: `<project root>/.kata/state.json`. None: `ok`, no run yet. Otherwise it parses, and print its mode, status and current step; `running` or `paused` with `updatedAt` more than a day old: `warn`, it may be left over, `/kata stop` ends it.
