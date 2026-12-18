@@ -10,6 +10,7 @@ Arguments: `$ARGUMENTS`
 
 Local file: `~/.claude/kata/library.json` (or `$KATA_HOME/library.json` when `KATA_HOME` is set), the one path both the skills and the Kata mod use.
 
+0. When `kata:config` says `library source: drive`: run **Sync** from the `/kata` skill's section 1a (`${CLAUDE_PLUGIN_ROOT}/skills/kata/SKILL.md`), but before it writes `library.json`, compare the snapshot's library with the local file and list the differences as in step 4. Then let Sync write, and end as in step 5, naming the snapshot (its name, when it was saved, its label). With `--from`, steps 1 to 5 apply and the result is not saved to Drive: say so and point to `/kata-edit`.
 1. Find the artifact URL in the `kata:config` section of your context. With `--from <path>`, read that JSON file instead of the artifact (the Kata Library page's **Export JSON** produces this format).
 2. Without `--from`: load the `ArtifactData` tool (ToolSearch `select:ArtifactData`) and `list` the `modes` and `commands` collections of the artifact. Convert them to the local format:
 
