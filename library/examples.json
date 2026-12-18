@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "commands": {
     "read": {
       "title": "Read the plan",
@@ -72,6 +72,30 @@
       "slash": "kata-pr-post",
       "gate": "continue",
       "instruction": "Post the review drafted in the previous step, as shown and approved, in one call: gh api repos/{owner}/{repo}/pulls/{n}/reviews with body (the summary), event (APPROVE, COMMENT or REQUEST_CHANGES from the verdict) and comments (path, line, side RIGHT, body for each finding). If the pull request is the user's own, GitHub refuses APPROVE and REQUEST_CHANGES: post it as COMMENT and say so. A comment whose line is not part of the diff goes into the summary instead. Print the review's URL. To draft without posting, run the mode with --skip pr-post."
+    },
+    "ci": {
+      "title": "Wait for CI",
+      "slash": "kata-ci",
+      "gate": "stop-on-fail",
+      "params": {
+        "wait": {
+          "default": "20",
+          "description": "Minutes to wait for the checks before the run waits instead"
+        }
+      },
+      "instruction": "Make sure the branch is pushed and find its pull request (gh pr view --json number,url,headRefName). Watch its checks with gh pr checks --watch --fail-fast, for at most {{param.wait}} minutes, keeping the step's activity on the check that is running. All passed: end the step with the pull request number and the checks that ran. A check failed: run gh run view --log-failed for it, add one issue per failure with the job, the file and line when the log shows them and the error, print the failing lines, and fail the step. Still running after {{param.wait}} minutes, or the repository has no checks you can wait on: do not keep the session busy. Set the run to waiting with waitingFor `CI on PR #<n>` and say /kata resume continues here."
+    },
+    "merge": {
+      "title": "Merge on green",
+      "slash": "kata-merge",
+      "gate": "confirm",
+      "params": {
+        "carveouts": {
+          "default": "user-facing text, translations, secrets or keys, database migrations, licences, CI or release workflows",
+          "description": "Changes that always need a person's review before merging"
+        }
+      },
+      "instruction": "Merge the pull request only when it is ready. Check with gh pr view --json number,url,mergeable,mergeStateStatus,reviewDecision,files: every required check passed, it merges cleanly, and no review asks for changes. Then read the changed files' paths and diff against the carve-outs ({{param.carveouts}}). When the pull request touches any of them, do not merge: list each file and the carve-out it touches, say a person needs to review it, and end the step without merging. Otherwise merge with gh pr merge --squash --delete-branch, switch to the base branch and pull it, and print the merge commit. When CLAUDE.md names a task tracker or vault, mark the matching task done with the merge commit. Never merge with failing or pending checks, and never use --admin or skip a protection."
     }
   },
   "modes": {
@@ -100,6 +124,24 @@
         "pr-review",
         "pr-verdict",
         "pr-post"
+      ]
+    },
+    "pr-ci": {
+      "name": "PR to merge",
+      "slash": "kata-pr-ci",
+      "description": "The pr workflow, then CI and the merge: wait for the pull request's checks (the run waits instead of blocking when CI is slow), and merge on green unless the change touches a carve-out that needs a person's review.",
+      "argsHint": "<release or plan> <PR scope>",
+      "steps": [
+        "read",
+        "implement",
+        "review",
+        "fix",
+        "verify",
+        "commit",
+        "acceptance",
+        "pr",
+        "ci",
+        "merge"
       ]
     }
   }
