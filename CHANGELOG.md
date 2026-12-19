@@ -11,6 +11,7 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 
 ### Changed
 - The example `read` and `verify` commands fit any repository: `read` takes the plan or issue from the arguments (a file, an issue number, a URL or text) and finds plans and tasks where CLAUDE.md says; `verify` runs the project's own checks (CLAUDE.md, else its task runner or manifest), set with the `checks` param. The README explains how CLAUDE.md, params and a project library fit a mode to a project.
+- The media are drawn at 60%, so the whole Kata Library page and the whole pane fit in each frame.
 
 ### Added
 - SECURITY.md and PRIVACY.md cover a Google Drive library: the five Drive tools the page uses and when, what folder write access means (it is edit access to the library), why a snapshot's label is not an identity, and how drift protection shows a change from a shared folder, naming the snapshot and its label, before it runs.
@@ -46,15 +47,6 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 - `/kata doctor` checks the setup without changing anything: the settings, whether the Kata Library page answers, the local copy and its format, the bundled default, the run state and its folder, and which library a run would use.
 - The pane opens on its own when a run starts, beside the chat where the terminal is wide enough (Claude Code places a pane nobody asked for only there). The new `autoPanel` setting, "Open the pane when a run starts", turns it off.
 - The README explains the `.kata/` run-state folder and how a repository-wide check skips it; the runner says so once when it creates `.kata/` in a project whose checks walk every file.
-
-### Fixed
-- A run goes on when the drift record (`approved.json`) cannot be written, and says so; the next run asks again. A refused write had stopped runs in the eval sandbox.
-- The commit guard counts a command as a commit only when the command itself runs git commit; a heredoc for another program that merely mentions a commit and a trailer is no longer refused. Found while writing the evals.
-- The commit guard reads only the commit's own message (`-m`, a heredoc body, `--trailer`, or the `-F` file). A clean commit followed by a `grep` for trailer words in the same Bash call is no longer refused.
-
-## [0.2.0] - 2026-11-19
-
-### Added
 - The `review-pr` example mode in the steps library: read a pull request, review every changed file, sort findings into major, minor and nits, decide the verdict (request changes on any major, comment on minors, approve on nits only) and post the review with inline comments after a confirm gate.
 - Review severities `major`, `minor` and `nit`, and a run `verdict`: the band and pane count findings by severity until one is fixed, and show the verdict; the end-of-run toast carries both.
 - Runner flags: `--dry-run` prints the plan and writes nothing; `--from`, `--only` and `--skip` choose the steps by command id or number; `--no-confirm` passes `confirm` gates. With any flag the plan is printed first, and skipped steps are recorded as skipped with the reason.
@@ -62,10 +54,10 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 - `mise run assets:export` files the media in Google Drive, one folder per version, and starts Google Drive for desktop when it is not running.
 - `mise run ci` runs the CI checks locally. The GitHub workflow now runs only when started by hand.
 
-### Changed
-- The media are drawn at 60%, so the whole Kata Library page and the whole pane fit in each frame.
-
 ### Fixed
+- A run goes on when the drift record (`approved.json`) cannot be written, and says so; the next run asks again. A refused write had stopped runs in the eval sandbox.
+- The commit guard counts a command as a commit only when the command itself runs git commit; a heredoc for another program that merely mentions a commit and a trailer is no longer refused. Found while writing the evals.
+- The commit guard reads only the commit's own message (`-m`, a heredoc body, `--trailer`, or the `-F` file). A clean commit followed by a `grep` for trailer words in the same Bash call is no longer refused.
 - `/kata-edit` names every reserved slash name, pins deletes to the version read, and when the page refuses a stale write it re-reads, shows what changed and asks before applying on top.
 
 ## [0.1.1] - 2026-11-15
@@ -107,7 +99,6 @@ First public release.
 - README snapshots of the band and the pane (`docs/images/`).
 - Plugin tests for the guard, band, status line, toasts, notifications, pane, library sync and slash commands; plugin icon; CI workflow.
 
-[Unreleased]: https://github.com/DeepanshuGautam/kata/compare/kata--v0.2.0...HEAD
-[0.2.0]: https://github.com/DeepanshuGautam/kata/compare/kata--v0.1.1...kata--v0.2.0
+[Unreleased]: https://github.com/DeepanshuGautam/kata/compare/kata--v0.1.1...HEAD
 [0.1.1]: https://github.com/DeepanshuGautam/kata/compare/kata--v0.1.0...kata--v0.1.1
 [0.1.0]: https://github.com/DeepanshuGautam/kata/releases/tag/kata--v0.1.0
