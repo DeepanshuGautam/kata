@@ -14,6 +14,8 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 - The media are drawn at 60%, so the whole Kata Library page and the whole pane fit in each frame.
 
 ### Added
+- The Kata Library page shows the Kata torii beside its heading and has a picture for its gallery card and link previews (`artifact/thumb.png`, rendered from the plugin icon by `mise run media`); `/kata-setup` publishes it with every new page.
+- In Drive mode the page checks which Google Drive tools claude.ai lets it use before calling any: with none, or without the read tools, it names the missing tools and links to the connector settings; with only the read tools, the library shows read only and the page says which tools to turn on to edit.
 - SECURITY.md and PRIVACY.md cover a Google Drive library: the five Drive tools the page uses and when, what folder write access means (it is edit access to the library), why a snapshot's label is not an identity, and how drift protection shows a change from a shared folder, naming the snapshot and its label, before it runs.
 - `/kata` can use a Google Drive folder you name for one run (a link, an id, or a folder on this computer, such as a teammate's), without changing your settings or saving to it; a folder named only in a library or a file never counts.
 - An eval case, `kata-drive-drift`: a library in a Google Drive-style folder where a teammate's newer snapshot changed a command; the run shows the change, names the snapshot and asks before anything runs (3 of 3 runs pass).
@@ -55,6 +57,7 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 - `mise run ci` runs the CI checks locally. The GitHub workflow now runs only when started by hand.
 
 ### Fixed
+- A Google Drive tool switched off in the viewer's claude.ai connector settings no longer shows as "Your organization does not allow this page to use Google Drive": the page names the tools to turn on and where, with Try again.
 - A run goes on when the drift record (`approved.json`) cannot be written, and says so; the next run asks again. A refused write had stopped runs in the eval sandbox.
 - The commit guard counts a command as a commit only when the command itself runs git commit; a heredoc for another program that merely mentions a commit and a trailer is no longer refused. Found while writing the evals.
 - The commit guard reads only the commit's own message (`-m`, a heredoc body, `--trailer`, or the `-F` file). A clean commit followed by a `grep` for trailer words in the same Bash call is no longer refused.

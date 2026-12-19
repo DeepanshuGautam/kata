@@ -25,14 +25,14 @@ You give the user a library of their own. Report each step in one line as you fi
 
 ## 2. Publish the page
 
-Read `${CLAUDE_PLUGIN_ROOT}/artifact/kata-library.html` in full, then publish it with the `Artifact` tool: `file_path` that file, `icon` `list`, a one-line `description` (`Commands and modes for the Kata Claude Code plugin`), and these capabilities, exactly:
+Read `${CLAUDE_PLUGIN_ROOT}/artifact/kata-library.html` in full. Copy it and `${CLAUDE_PLUGIN_ROOT}/artifact/thumb.png` (the page's picture: the Kata torii on the gallery card and in link previews) into your scratchpad directory, or the working directory when there is none, since the `Artifact` tool publishes supporting files only from there. Then publish with the `Artifact` tool: `file_path` the copied page, `files` `{ "thumb.png": "<the copied thumb.png>" }`, `icon` `list`, a one-line `description` (`Commands and modes for the Kata Claude Code plugin`), and these capabilities, exactly:
 
 ```json
 { "db": { "rules": [ { "path": "", "read": "view", "write": "admin" } ] }, "user": {},
   "mcp": { "servers": [ { "server": "claude_ai_Google_Drive", "tools": ["search_files", "download_file_content", "create_file", "get_file_metadata", "trash_file"] } ] } }
 ```
 
-Everyone who can open the page reads the library; only people with edit access change it. The page is private until the user shares it. The `mcp` entry lets the page read and write a library kept in a Google Drive folder, with each viewer's own Google Drive connector; a viewer is asked the first time, and nothing touches Drive while the library lives in the page itself. To give an existing page these capabilities, publish it again with this declaration.
+Everyone who can open the page reads the library; only people with edit access change it. The page is private until the user shares it. The `mcp` entry lets the page read and write a library kept in a Google Drive folder, with each viewer's own Google Drive connector; a viewer is asked the first time, and nothing touches Drive while the library lives in the page itself. To give an existing page these capabilities, or the picture, publish it again the same way with this declaration and `files`.
 
 ## 3. Start the library
 
