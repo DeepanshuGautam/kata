@@ -50,7 +50,7 @@ async function open(opts) {
 // 1. Load, edit, save as a new snapshot
 {
   const { p, errors } = await open({ files: [first] })
-  ok((await p.textContent('#status')).includes('Google Drive · 000001 · mac-b · you can edit'), `status names the snapshot: ${await p.textContent('#status')}`)
+  ok((await p.textContent('#status')).includes('Google Drive · 000001 · mac-b · synced'), `status names the snapshot: ${await p.textContent('#status')}`)
   ok(await p.$('[data-kind="mode"][data-id="greet"]') !== null, 'the mode from Drive is listed')
   ok(!(await p.evaluate(() => window.__dbSubscribed)), 'the page database is not subscribed in Drive mode')
   await p.click('[data-kind="command"][data-id="hello"]'); await p.click('[data-act="edit"]')
@@ -99,6 +99,39 @@ async function open(opts) {
   await r.p.close()
 }
 
+// 3b. Sync: picks up someone else's save and keeps an open edit; says so when nothing is new; a failure keeps the library
+{
+  const { p, errors } = await open({ files: [first] })
+  ok(await p.isVisible('#btn-sync'), 'Sync is in the toolbar in Drive mode')
+  ok(/synced \d/.test(await p.textContent('#status')), `the status says when it synced: ${await p.textContent('#status')}`)
+  await p.click('#btn-sync'); await p.waitForTimeout(200)
+  ok((await p.textContent('#toasts, body')).includes('Already up to date'), 'a sync with nothing new says so')
+  await p.click('[data-kind="command"][data-id="hello"]'); await p.click('[data-act="edit"]'); await p.fill('#f-title', 'Draft title')
+  await p.evaluate(({ t }) => window.__drive.files.set('other', { title: 'kata-library 000002 2026-12-18T10-09-00Z 0099.json', text: t }), { t: snap(2, { ...lib, commands: { ...lib.commands, bye: { title: 'Bye from mac-c', gate: 'continue', instruction: 'Print bye.' } } }, 'mac-c', null).text })
+  await p.click('#btn-sync'); await p.waitForTimeout(300)
+  ok((await p.textContent('body')).includes('Synced · snapshot 000002 by mac-c'), 'a sync names the newer snapshot and who saved it')
+  ok((await p.textContent('#status')).includes('000002 · mac-c'), 'the status shows the new snapshot')
+  ok(await p.inputValue('#f-title') === 'Draft title', 'an edit in progress stays open through a sync')
+  ok(await p.$('[data-sync-notice]') === null, 'a sync that did not touch the open item adds no notice')
+  await p.click('[data-act="save"]'); await p.waitForTimeout(300)
+  await p.click('[data-kind="command"][data-id="bye"]'); await p.click('[data-act="edit"]'); await p.fill('#f-title', 'My bye')
+  await p.evaluate(({ t }) => window.__drive.files.set('other2', { title: 'kata-library 000009 2026-12-18T11-00-00Z 0099.json', text: t }), { t: snap(9, { ...lib, commands: { ...lib.commands, hello: { title: 'Draft title', gate: 'continue', instruction: 'Print hello.' }, bye: { title: 'Their bye', gate: 'continue', instruction: 'Print bye.' } } }, 'mac-c', null).text })
+  await p.click('#btn-sync'); await p.waitForTimeout(300)
+  ok((await p.textContent('[data-sync-notice]') || '').includes('mac-c changed this command in snapshot 000009') && await p.inputValue('#f-title') === 'My bye', 'a sync that changed the open item says so and keeps the edit')
+  await p.click('[data-act="cancel"]'); await p.waitForTimeout(100)
+  const kept = await p.evaluate(() => JSON.parse([...window.__drive.files.values()].find(f => f.title.startsWith('kata-library 000003')).text))
+  ok(kept.library.commands.bye.title === 'Bye from mac-c' && kept.library.commands.hello.title === 'Draft title', 'the save after a sync keeps both changes')
+  ok(!(await p.textContent('#status')).includes('(you)'), 'without a label of your own, nobody is marked (you)')
+  await p.evaluate(() => localStorage.setItem('kata.savedBy', 'Kata Library page'))
+  await p.click('[data-kind="command"][data-id="hello"]'); await p.click('[data-act="edit"]'); await p.fill('#f-title', 'Hello again'); await p.click('[data-act="save"]'); await p.waitForTimeout(300)
+  ok((await p.textContent('#status')).includes('(you)'), 'with your own label, your snapshot is marked (you)')
+  await p.evaluate(() => { window.__drive.failFirst = 'rate_limited' })
+  await p.click('#btn-sync'); await p.waitForTimeout(200)
+  ok((await p.textContent('body')).includes('Sync failed: Google Drive is busy') && await p.$('[data-kind="mode"][data-id="greet"]') !== null, 'a failed sync explains itself and keeps the library')
+  ok(errors.length === 0, `no page errors ${errors.join(' | ')}`)
+  await p.close()
+}
+
 // ----- Settings: where the library lives -----
 function stub2({ settings, pageEditor = true, settingsFail = false, failFirst = null }) {
   return `<script>(() => {
@@ -143,7 +176,7 @@ async function open2(opts) {
 // 4. An editor moves the page to a Drive folder; a late database update cannot bring the old library back
 {
   const { p, errors } = await open2({ settings: null })
-  ok(await p.$('[data-kind="command"][data-id="old"]') !== null, 'the page starts on its own database')
+  ok(await p.$('[data-kind="command"][data-id="old"]') !== null && !(await p.isVisible('#btn-sync')), 'the page starts on its own database, with no Sync button')
   await p.click('#btn-settings')
   await p.check('input[name="f-store"][value="drive"]')
   await p.fill('#f-folder', 'https://drive.google.com/drive/folders/folder1')

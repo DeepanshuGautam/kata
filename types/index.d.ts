@@ -78,6 +78,8 @@ export type KataLibraryInfo = {
   /** The Google Drive snapshot the local copy came from, and who saved it, when the source is drive. */
   snapshot?: string
   snapshotBy?: string
+  /** True when that snapshot carries this computer's own label (`driveLabel`), so the pane can say it was you. */
+  snapshotMine?: boolean
   syncedAt?: string
   /** How many commands and modes come from the project's own `.claude/kata/library.json`. */
   fromProject?: number
