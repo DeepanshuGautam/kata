@@ -12,16 +12,28 @@ const first = snap(1, lib, 'mac-b', null)
 
 function stub({ files, canAdd = true, failFirst = null, tools = ['search_files', 'download_file_content', 'create_file', 'get_file_metadata', 'trash_file'] }) {
   return `<script>(() => {
-  const drive = window.__drive = { files: new Map(${JSON.stringify(files.map((f, i) => [`f${i + 1}`, f]))}), n: ${files.length}, created: [], failFirst: ${JSON.stringify(failFirst)} };
+  const drive = window.__drive = { files: new Map(${JSON.stringify(files.map((f, i) => [`f${i + 1}`, f]))}), n: ${files.length}, created: [], failFirst: ${JSON.stringify(failFirst)},
+    folders: { mydrive: { title: 'My Drive' }, folder1: { title: 'Kata', parent: 'mydrive' }, team: { title: 'Team', parent: 'mydrive' }, shared1: { title: 'Shared Kata', parent: 'elsewhere', shared: true } } };
+  const FOLDER = 'application/vnd.google-apps.folder';
   const b64 = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
   const mcp = {
     listTools: async () => ({ servers: [{ server: 'Google Drive', authStatus: 'connected', tools: (window.__tools || ${JSON.stringify(tools)}).map(name => ({ name })) }] }),
     callTool: async (server, tool, input) => {
       if (drive.failFirst) { const code = drive.failFirst; drive.failFirst = null; throw { code, message: code }; }
+      if (tool === 'search_files' && input.query.includes(FOLDER)) {
+        const parent = input.query.includes('sharedWithMe') ? null : (/parentId = '([^']+)'/.exec(input.query) || [])[1];
+        const at = parent === 'root' ? 'mydrive' : parent;
+        return { payload: { files: Object.entries(drive.folders).filter(([, f]) => parent ? f.parent === at : f.shared).map(([id, f]) => ({ id, title: f.title, mimeType: FOLDER })) } };
+      }
       if (tool === 'search_files') return { payload: { files: [...drive.files].map(([id, f]) => ({ id, title: f.title })) } };
       if (tool === 'download_file_content') return { payload: { id: input.fileId, content: b64(drive.files.get(input.fileId).text) } };
-      if (tool === 'get_file_metadata') return { payload: { capabilities: { canAddChildren: ${canAdd}, canTrash: true } } };
+      if (tool === 'get_file_metadata') {
+        if (input.fileId === 'elsewhere') throw { code: 'tool_error', message: 'File not found' };
+        const f = drive.folders[input.fileId];
+        return { payload: { ...(f ? { title: f.title, mimeType: FOLDER, ...(f.parent ? { parentId: f.parent } : {}) } : {}), capabilities: { canAddChildren: ${canAdd}, canTrash: true } } };
+      }
       if (tool === 'trash_file') { drive.files.delete(input.fileId); return { payload: {} }; }
+      if (tool === 'create_file' && input.contentMimeType === FOLDER) { const id = 'nf' + (++drive.n); drive.folders[id] = { title: input.title, parent: input.parentId || 'mydrive' }; return { payload: { id, title: input.title, mimeType: FOLDER } }; }
       if (tool === 'create_file') { drive.files.set('f' + (++drive.n), { title: input.title, text: input.textContent }); drive.created.push(input.title); return { payload: { id: 'f' + drive.n } }; }
     },
   };
@@ -171,6 +183,30 @@ async function open2(opts) {
   await p.goto('https://kata.test/', { waitUntil: 'networkidle' })
   await p.waitForTimeout(300)
   return { p, errors }
+}
+
+// 3d. Choosing a folder: browse My Drive, make a new folder, use it; the folder's path shows in Settings
+{
+  const { p, errors } = await open({ files: [first] })
+  await p.click('#btn-settings'); await p.waitForTimeout(400)
+  ok((await p.textContent('[data-folder-path]')).includes('My Drive › Kata') && (await p.$('a[href*="drive.google.com/drive/folders/folder1"]')) !== null, 'Settings shows the folder as a path, with Open in Google Drive')
+  await p.click('[data-act="picker-open-root"]'); await p.waitForTimeout(200)
+  ok((await p.textContent('[data-picker]')).includes('Kata') && (await p.textContent('[data-picker]')).includes('Team') && await p.isDisabled('[data-act="picker-use"]'), 'the chooser lists My Drive folders, and My Drive itself cannot be used')
+  await p.click('[data-act="picker-open"][data-id="team"]'); await p.waitForTimeout(200)
+  await p.click('[data-act="picker-naming"]'); await p.fill('#f-newfolder', 'Kata library'); await p.click('[data-act="picker-create"]'); await p.waitForTimeout(300)
+  const crumbs = await p.textContent('.crumbs')
+  ok(crumbs.includes('My Drive') && crumbs.includes('Team') && crumbs.includes('Kata library'), 'a new folder is made inside the open one, and opened')
+  await p.click('[data-act="picker-use"]'); await p.waitForTimeout(200)
+  const id = await p.evaluate(() => Object.keys(window.__drive.folders).find(k => k.startsWith('nf')))
+  ok((await p.inputValue('#f-folder')).endsWith(`/folders/${id}`) && (await p.textContent('#editor')).includes('Chosen: My Drive › Team › Kata library'), 'Use fills in the folder and shows its path')
+  await p.uncheck('#f-copy'); await p.click('[data-act="settings-save"]'); await p.waitForTimeout(500)
+  ok((await p.textContent('[data-folder-path]')).includes('My Drive › Team › Kata library'), 'after Save, Settings shows the new folder by its path')
+  await p.click('[data-act="picker-open-root"]'); await p.waitForTimeout(200); await p.click('[data-act="picker-scope"][data-scope="shared"]'); await p.waitForTimeout(200)
+  ok((await p.textContent('[data-picker]')).includes('Shared Kata'), 'Shared with me lists folders others shared')
+  await p.click('[data-act="picker-open"][data-id="shared1"]'); await p.waitForTimeout(200); await p.click('[data-act="picker-use"]'); await p.waitForTimeout(100)
+  ok((await p.textContent('#editor')).includes('Chosen: … › Shared Kata'), 'a shared folder shows from where it is visible')
+  ok(errors.length === 0, `no page errors ${errors.join(' | ')}`)
+  await p.close()
 }
 
 // 3c. claude.ai offers the page no Drive tools, or only some: say which, and where to turn them on, before any call fails
