@@ -15,3 +15,5 @@ export function prunable(names: string[], keep?: number): string[]
 export function folderId(value: string): string | null
 export function snapshotShapeProblems(snap: unknown, name?: string): string[]
 export function countChanges(before: Library | null | undefined, after: Library | null | undefined): { commands: number; modes: number }
+export type CopyPlanPart = { add: string[]; replace: string[]; same: string[]; keep: string[] }
+export function copyPlan(source: Library, dest: Library): { commands: CopyPlanPart; modes: CopyPlanPart }

@@ -235,6 +235,28 @@ function libraryProblems(lib) {
 }
 
 /** The library inside a library file, a snapshot, or a drive-base file. */
+/**
+ * What copying `source` into `dest` does, item by item, before anything is written. A copy sets every source item in
+ * the destination: `add` (new there), `replace` (there, different), `same` (there, already equal); `keep` lists what
+ * only the destination holds, which a copy leaves alone. Nothing is deleted from either side.
+ */
+function copyPlan(source, dest) {
+  const plan = {}
+  for (const [coll, isMode] of [['commands', false], ['modes', true]]) {
+    const src = source?.[coll] ?? {}, dst = dest?.[coll] ?? {}
+    const p = { add: [], replace: [], same: [], keep: [] }
+    for (const [id, item] of Object.entries(src)) {
+      if (!(id in dst)) p.add.push(id)
+      else if (sameItem(item, dst[id], isMode)) p.same.push(id)
+      else p.replace.push(id)
+    }
+    for (const id of Object.keys(dst)) if (!(id in src)) p.keep.push(id)
+    for (const k of Object.keys(p)) p[k].sort()
+    plan[coll] = p
+  }
+  return plan
+}
+
 function libraryOf(doc) {
   if (doc?.kata === 'library-snapshot') return doc.library
   if (doc?.snapshot?.kata === 'library-snapshot') return doc.snapshot.library
@@ -483,7 +505,7 @@ function createDriveStore({ callTool, sha256, folderId, label, fileArgs = false,
   }
 }
 
-return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProblems, libraryOf, merge, prunable, folderId, snapshotShapeProblems, countChanges, INLINE_LIMIT, payloadText, applyChanges, createDriveStore };
+return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProblems, copyPlan, libraryOf, merge, prunable, folderId, snapshotShapeProblems, countChanges, INLINE_LIMIT, payloadText, applyChanges, createDriveStore };
 })()/*DRIVE:END*/;
   const GATES = ['continue', 'confirm', 'stop-on-fail'];
   const RESERVED_SLASH = ['kata', 'kata-sync', 'kata-edit', 'kata-setup', 'kata-panel', 'kata-refresh'];
@@ -636,6 +658,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     if (state.driveError) return loadDrive();
     syncing = true; const btn = $('btn-sync'); btn.disabled = true; btn.textContent = 'Syncing…';
     const before = state.drive && state.drive.name;
+    state.movePlan = null;
     syncDraftFromForm();
     const open = state.editing && state.sel ? { kind: state.sel.kind, id: state.sel.id, map: state.sel.kind === 'mode' ? state.modes : state.commands } : null;
     const was = open ? JSON.stringify(open.map.get(open.id) || null) : null;
@@ -681,7 +704,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
   const PAGES = new Set(['about', 'examples', 'settings']);
   const select = (kind, id) => {
     const page = PAGES.has(kind);
-    state.sel = page ? { kind, id: kind } : id ? { kind, id } : null; state.editing = false; state.draft = null;
+    state.sel = page ? { kind, id: kind } : id ? { kind, id } : null; state.editing = false; state.draft = null; state.movePlan = null;
     const hash = page ? `#${kind}` : id ? `#${kind === 'mode' ? 'mode' : 'cmd'}.${id}` : location.pathname;
     try { history.replaceState(null, '', hash); } catch (_) {}
     render();
@@ -833,8 +856,9 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
           <label><input type="radio" name="f-store" value="drive" ${drive ? 'checked' : ''} style="width:auto"> A Google Drive folder</label></div>
         <div class="field"><label for="f-folder">Google Drive folder (its link or id)</label><input id="f-folder" value="${esc(st.folder || '')}" placeholder="https://drive.google.com/drive/folders/…" spellcheck="false">
           <span class="hint">Kata checks the folder with your Google Drive connector; claude.ai may ask you to allow it.</span></div>
-        <p class="hint status">Switching moves nothing. ${drive ? 'The library stays in the folder; this page shows its own older commands and modes again.' : 'The commands and modes in this page stay here, and are no longer shown or run once the library lives in the folder.'} Moving a library between them comes in a later version.</p>
-        <div class="actions"><button class="primary" data-act="settings-save">Save where the library lives</button></div>` : `<p class="readonly-note">${esc(why)}</p>`}
+        <div class="field"><label><input type="checkbox" id="f-copy" checked style="width:auto"> Copy this library there when switching</label>
+          <span class="hint">Every command and mode shown now is copied over the destination's versions; what only the destination holds stays. Nothing is deleted on either side, and you see what will happen first. Without a copy, the destination's own library is used as it is.</span></div>
+        ${state.movePlan ? renderMovePlan(state.movePlan) : '<div class="actions"><button class="primary" data-act="settings-save">Save where the library lives</button></div>'}` : `<p class="readonly-note">${esc(why)}</p>`}
 
         <h3>Your saves</h3>
         <p>Snapshots you save to Google Drive from this page carry this label, so others can tell who saved them. Kept in this browser; never an email address.</p>
@@ -851,6 +875,92 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
         <p>${drive ? `Connect Claude Code to the folder with this line; terminals connected to this page are told the library moved.` : `Connect Claude Code to this page with <code>/kata-setup</code> and this page's link. Terminals that followed a Google Drive folder keep using it until they do.`}</p>
         ${drive ? `<p><code>${esc(terminal)}</code> ${copyBtn(terminal)}</p>` : ''}
       </article>`;
+  }
+
+  // The dry run of a move: what the copy adds, replaces and leaves, per collection, before anything is written.
+  function renderMovePlan(m) {
+    const names = (ids) => ids.length ? ` <span class="hint">${ids.slice(0, 8).map(esc).join(', ')}${ids.length > 8 ? `, and ${ids.length - 8} more` : ''}</span>` : '';
+    const rows = (label, p) => `<li><strong>${label}</strong>: ${p.add.length} new${names(p.add)} · ${p.replace.length} replaced${names(p.replace)} · ${p.same.length} already the same · ${p.keep.length} only there, kept${names(p.keep)}</li>`;
+    return `<div class="about" data-move-plan>
+      <h3>Before switching: copy to ${m.next.kind === 'drive' ? 'the Google Drive folder' : 'this page'}</h3>
+      <ul>${rows('Commands', m.plan.commands)}${rows('Modes', m.plan.modes)}</ul>
+      <p class="hint status">Nothing is deleted, and the library you are moving from stays as it is. ${m.plan.commands.replace.length + m.plan.modes.replace.length ? '<strong>Back up first</strong>: the replaced versions exist only in the destination.' : 'Back it up first if you like.'} The backup holds both libraries as JSON.</p>
+      <div class="actions"><button class="primary" data-act="move-confirm">Copy and switch</button><button data-act="move-backup">Copy the JSON backup</button><button data-act="move-cancel">Cancel</button></div>
+      ${m.backup ? `<pre data-move-backup style="max-height:240px;overflow:auto;user-select:all">${esc(m.backup)}</pre>` : ''}
+    </div>`;
+  }
+
+  // The library this page shows now, as the copy's source.
+  const shownLibrary = () => ({ version: 1, commands: Object.fromEntries(state.commands), modes: Object.fromEntries(state.modes) });
+
+  // The page's own collections, read once (in Drive mode the page does not subscribe to them).
+  const readDbLibrary = () => Promise.all(['commands', 'modes'].map(coll => new Promise((resolve, reject) => {
+    let off = null, done = false;
+    const timer = setTimeout(() => { if (!done) { done = true; if (typeof off === 'function') off(); reject(new Error('timeout')); } }, 8000);
+    off = state.db.collection(coll).onSnapshot((snap) => {
+      if (done || snap.metadata.fromCache) return;
+      done = true; clearTimeout(timer);
+      Promise.resolve().then(() => { if (typeof off === 'function') off(); });
+      resolve([coll, Object.fromEntries(snap.docs.filter(d => d.exists).map(d => [d.id, d.data()]))]);
+    }, (err) => { if (!done) { done = true; clearTimeout(timer); reject(err); } });
+  }))).then(entries => ({ version: 1, ...Object.fromEntries(entries) }));
+
+  // A Drive store for the destination folder, apart from the page's own store.
+  async function folderStore(folderId) {
+    const mcp = await window.claude?.use?.('mcp');
+    let fileArgs = false;
+    try { fileArgs = !!(await mcp.listTools()).fileArgs; } catch (_) {}
+    return driveStore(mcp, folderId, fileArgs).store;
+  }
+
+  // Step 1 of a switch with a copy: read the destination and show the dry run.
+  async function readDestination(next) {
+    if (next.kind !== 'drive') return { dest: await readDbLibrary() };
+    const st = await folderStore(next.folderId);
+    let dest;
+    try { dest = (await st.load()).library; } catch (e) { if (e && e.code === 'empty') dest = { commands: {}, modes: {} }; else throw e; }
+    let writable = false;
+    try { writable = await st.canWrite(); } catch (_) {}
+    return { dest, st, writable };
+  }
+
+  async function planMove(next) {
+    if (!state.loaded.modes || !state.loaded.commands || state.driveError) return toast('The library this page shows is not loaded, so there is nothing to copy yet. Sync or reload first.');
+    let r;
+    try { r = await readDestination(next); }
+    catch (e) { return toast(next.kind === 'drive' ? `Could not read the folder: ${driveProblem(e).text}` : 'Could not read this page’s own library. Try again.'); }
+    if (next.kind === 'drive' && !r.writable) return toast('You cannot add files to that folder, so the library cannot be copied there. Ask its owner for edit access, or switch without copying.');
+    state.moveTarget = r.st || null;
+    state.movePlan = { next, dest: r.dest, plan: KataDrive.copyPlan(shownLibrary(), r.dest) };
+    render();
+  }
+
+  // Step 2: copy what is new or different, then switch. The source is never written.
+  async function confirmMove() {
+    const m = state.movePlan; if (!m) return;
+    // Someone else moved the library since this page read the setting: copy nothing.
+    try {
+      const cur = await state.db.doc('settings/storage').get();
+      if (((cur && cur.exists ? cur.data() : null)?.updatedAt || null) !== (state.storage?.updatedAt || null)) { state.movePlan = null; render(); return toast('Someone else just changed where the library lives. Nothing was copied; reload the page to see it.'); }
+    } catch (_) { return toast('Could not check where the library lives. Nothing was copied; try again.'); }
+    // The dry run must still be true: read the destination again and compare plans.
+    const src = shownLibrary();
+    let fresh;
+    try { fresh = await readDestination(m.next); } catch (e) { return toast(m.next.kind === 'drive' ? `Nothing was copied: ${driveProblem(e).text}` : 'Nothing was copied: could not read this page’s own library.'); }
+    const plan = KataDrive.copyPlan(src, fresh.dest);
+    if (JSON.stringify(plan) !== JSON.stringify(m.plan)) { state.movePlan = { ...m, dest: fresh.dest, plan }; if (fresh.st) state.moveTarget = fresh.st; render(); return toast('Something changed since the dry run. Nothing was copied; check the new plan.'); }
+    const changes = ['commands', 'modes'].flatMap(coll => [...m.plan[coll].add, ...m.plan[coll].replace].filter(id => src[coll][id]).map(id => ({ op: 'set', coll, id, doc: src[coll][id] })));
+    try {
+      if (changes.length && m.next.kind === 'drive') {
+        const r = await state.moveTarget.save(changes);
+        if (r.conflicts) { state.movePlan = null; render(); return toast('Someone saved to the folder while you were looking. Nothing was copied; save again to see the new plan.'); }
+      } else if (changes.length) {
+        await dbStore(state.db).apply(changes);
+      }
+    } catch (e) { return toast(m.next.kind === 'drive' ? `Nothing was copied or switched: ${driveProblem(e).text}` : 'Not switched: the copy into this page stopped partway (some items may be copied; nothing was deleted). Check your edit access and try again.'); }
+    state.movePlan = null; state.moveTarget = null;
+    toast(`Copied ${changes.length} item${changes.length === 1 ? '' : 's'}`);
+    return writeStorage(m.next, true);
   }
 
   // Where the library lives, saved for everyone: the folder is checked first, and the setting is re-read so two
@@ -870,12 +980,20 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
       } catch (e) { return toast(driveProblem(e).text); }
       next = { kind: 'drive', folder, folderId, updatedAt: now() };
     }
+    const cur0 = state.storage || { kind: 'db' };
+    if (next.kind === cur0.kind && (next.folderId || '') === (cur0.folderId || '')) return toast('The library already lives there.');
+    if ($('f-copy')?.checked) return planMove(next);
+    return writeStorage(next);
+  }
+
+  async function writeStorage(next, copied = false) {
+    const after = copied ? ' The copy is in place; saving again finds nothing new to copy.' : '';
     try {
       const cur = await state.db.doc('settings/storage').get();
       const seen = cur && cur.exists ? cur.data() : null;
-      if ((seen?.updatedAt || null) !== (state.storage?.updatedAt || null)) return toast('Someone else just changed where the library lives. Reload the page to see it.');
+      if ((seen?.updatedAt || null) !== (state.storage?.updatedAt || null)) return toast(`Someone else just changed where the library lives. Reload the page to see it.${after}`);
       await state.db.doc('settings/storage').set(next);
-    } catch (e) { return toast('Could not save the setting. Check your edit access to this page.'); }
+    } catch (e) { return toast(`Could not save the setting. Check your edit access to this page.${after}`); }
     state.storage = next;
     toast(next.kind === 'drive' ? 'The library now lives in the Google Drive folder' : 'The library now lives in this page');
     await connect();
@@ -1110,6 +1228,9 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
       case 'addstep': { syncDraftFromForm(); const v = $('f-add').value; if (v) state.draft.steps.push(v.startsWith('mode:') ? { mode: v.slice(5) } : { command: v }); return render(); }
       case 'import': return importJSON();
       case 'settings-save': return saveStorage();
+      case 'move-confirm': return confirmMove();
+      case 'move-cancel': state.movePlan = null; state.moveTarget = null; return render();
+      case 'move-backup': { const txt = JSON.stringify({ kata: 'move-backup', at: now(), shown: shownLibrary(), destination: state.movePlan ? state.movePlan.dest : null }, null, 2); return (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Backup copied: paste it somewhere safe'), () => { if (state.movePlan) state.movePlan.backup = txt; render(); toast('Select and copy the backup below.'); }); }
       case 'settings-label': { const v = $('f-label').value.trim().slice(0, 60); try { localStorage.setItem('kata.savedBy', v); } catch (_) {} toast(v ? `Your saves are labelled ${v}` : 'Your saves use the default label'); return render(); }
       case 'drive-sync': return syncDrive();
       case 'drive-retry': case 'drive-reload': state.conflicts = null; state.editing = false; state.draft = null; return loadDrive();

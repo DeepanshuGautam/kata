@@ -133,7 +133,7 @@ async function open(opts) {
 }
 
 // ----- Settings: where the library lives -----
-function stub2({ settings, pageEditor = true, settingsFail = false, failFirst = null }) {
+function stub2({ settings, pageEditor = true, settingsFail = false, failFirst = null, coll = null, canAdd = true }) {
   return `<script>(() => {
   const drive = window.__drive = { files: new Map(${JSON.stringify([['f1', first]])}), n: 1, created: [], failFirst: ${JSON.stringify(failFirst)} };
   const b64 = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
@@ -143,12 +143,12 @@ function stub2({ settings, pageEditor = true, settingsFail = false, failFirst = 
       if (drive.failFirst) { const code = drive.failFirst; drive.failFirst = null; throw { code, message: code }; }
       if (tool === 'search_files') return { payload: { files: [...drive.files].map(([id, f]) => ({ id, title: f.title })) } };
       if (tool === 'download_file_content') return { payload: { content: b64(drive.files.get(input.fileId).text) } };
-      if (tool === 'get_file_metadata') return { payload: { mimeType: input.fileId === 'folder1' ? 'application/vnd.google-apps.folder' : 'application/json', capabilities: { canAddChildren: true, canTrash: true } } };
+      if (tool === 'get_file_metadata') return { payload: { mimeType: input.fileId === 'folder1' ? 'application/vnd.google-apps.folder' : 'application/json', capabilities: { canAddChildren: ${canAdd}, canTrash: true } } };
       if (tool === 'trash_file') { drive.files.delete(input.fileId); return { payload: {} }; }
       if (tool === 'create_file') { drive.files.set('f' + (++drive.n), { title: input.title, text: input.textContent }); drive.created.push(input.title); return { payload: {} }; }
     },
   };
-  const coll = window.__coll = { commands: { old: { title: 'Old command', gate: 'continue', instruction: 'Old.' } }, modes: {} };
+  const coll = window.__coll = ${JSON.stringify(coll || { commands: { old: { title: 'Old command', gate: 'continue', instruction: 'Old.' } }, modes: {} })};
   const subs = window.__subs = [];
   window.__settings = ${JSON.stringify(settings)};
   window.__notify = () => subs.forEach(([c, cb]) => cb({ docs: Object.entries(coll[c]).map(([id, d]) => ({ id, exists: true, data: () => d })), metadata: { fromCache: false } }));
@@ -180,6 +180,7 @@ async function open2(opts) {
   await p.click('#btn-settings')
   await p.check('input[name="f-store"][value="drive"]')
   await p.fill('#f-folder', 'https://drive.google.com/drive/folders/folder1')
+  await p.uncheck('#f-copy')
   await p.click('[data-act="settings-save"]'); await p.waitForTimeout(500)
   const saved = await p.evaluate(() => window.__settings)
   ok(saved && saved.kind === 'drive' && saved.folderId === 'folder1', `the setting is saved: ${JSON.stringify(saved)}`)
@@ -222,7 +223,7 @@ async function open2(opts) {
   const last = await p.evaluate(() => JSON.parse([...window.__drive.files.values()].sort((a, b) => a.title < b.title ? 1 : -1)[0].text))
   ok(last.savedBy === 'studio-mac', `the label reaches the next snapshot: ${last.savedBy}`)
   const before = await p.evaluate(() => window.__dbSubscribed || 0)
-  await p.click('#btn-settings'); await p.check('input[name="f-store"][value="db"]')
+  await p.click('#btn-settings'); await p.check('input[name="f-store"][value="db"]'); await p.uncheck('#f-copy')
   await p.click('[data-act="settings-save"]'); await p.waitForTimeout(400)
   ok((await p.evaluate(() => window.__dbSubscribed || 0)) > before && await p.$('[data-kind="command"][data-id="old"]') !== null, 'moving back to the page reconnects its database')
   ok(errors.length === 0, `no page errors ${errors.join(' | ')}`)
@@ -231,6 +232,73 @@ async function open2(opts) {
   ok((await f.p.textContent('#editor')).includes('Connect Google Drive'), 'a Drive problem shows its fix')
   await f.p.click('#btn-settings')
   ok((await f.p.textContent('#editor')).includes('/kata-setup --drive folder1'), 'Settings still opens while Drive fails')
+  await f.p.close()
+}
+
+// 8. Move with a copy: the page's library into the folder and back, every field kept, nothing deleted, a dry run first
+{
+  const rich = {
+    commands: {
+      hello: { title: 'Say hello', gate: 'continue', instruction: 'Print hello.' },
+      ship: { title: 'Ship it', slash: 'kata-ship', gate: 'stop-on-fail', instruction: 'Run {{param.checks}} then ship.', params: { checks: { default: 'mise run ci', description: 'What to run' } } },
+    },
+    modes: { release: { name: 'Release', slash: 'kata-release', description: 'Ship a release', argsHint: '<version>', steps: ['hello', { command: 'ship', gate: 'confirm', when: 'args.version', params: { checks: 'npm test' } }] } },
+  }
+  const { p, errors } = await open2({ settings: null, coll: rich })
+  const pageBefore = await p.evaluate(() => JSON.stringify(window.__coll))
+  await p.click('#btn-settings'); await p.check('input[name="f-store"][value="drive"]')
+  await p.fill('#f-folder', 'https://drive.google.com/drive/folders/folder1'); await p.click('[data-act="settings-save"]'); await p.waitForTimeout(400)
+  const plan = await p.textContent('[data-move-plan]')
+  ok(/Commands: 1 new.*ship.*0 replaced.*1 already the same.*1 only there, kept.*bye/s.test(plan) && /Modes: 1 new.*release.*1 only there, kept.*greet/s.test(plan), `the dry run lists what the copy does: ${plan.replace(/\s+/g, ' ')}`)
+  ok((await p.evaluate(() => window.__settings)) === null && (await p.evaluate(() => window.__drive.created.length)) === 0, 'the dry run writes nothing')
+  await p.click('[data-act="move-confirm"]'); await p.waitForTimeout(500)
+  const snapDoc = await p.evaluate(() => JSON.parse([...window.__drive.files.values()].sort((a, b) => a.title < b.title ? 1 : -1)[0].text))
+  const strip = (o) => JSON.parse(JSON.stringify(o, (k, v) => k === 'updatedAt' ? undefined : v))
+  ok(JSON.stringify(strip(snapDoc.library.commands.ship)) === JSON.stringify(rich.commands.ship) && JSON.stringify(strip(snapDoc.library.modes.release)) === JSON.stringify(rich.modes.release) && snapDoc.library.commands.bye && snapDoc.library.modes.greet, 'the folder gets every field, and keeps its own items')
+  ok((await p.evaluate(() => window.__settings))?.kind === 'drive' && await p.$('[data-kind="command"][data-id="ship"]') !== null, 'then the page switches to the folder')
+  ok((await p.evaluate(() => JSON.stringify(window.__coll))) === pageBefore, 'nothing in the page itself was changed or deleted')
+  // and back
+  const filesBefore = await p.evaluate(() => window.__drive.files.size)
+  await p.click('#btn-settings'); await p.check('input[name="f-store"][value="db"]'); await p.click('[data-act="settings-save"]'); await p.waitForTimeout(400)
+  const back = await p.textContent('[data-move-plan]')
+  ok(/Commands: 1 new.*bye/s.test(back) && /Modes: 1 new.*greet/s.test(back), `the way back has its own dry run: ${back.replace(/\s+/g, ' ')}`)
+  await p.click('[data-act="move-confirm"]'); await p.waitForTimeout(500)
+  const coll = await p.evaluate(() => window.__coll)
+  ok(coll.commands.bye && coll.modes.greet && JSON.stringify(strip(coll.commands.ship)) === JSON.stringify(rich.commands.ship) && JSON.stringify(strip(coll.modes.release)) === JSON.stringify(rich.modes.release), 'the page gets the folder library back with every field')
+  ok((await p.evaluate(() => window.__drive.files.size)) === filesBefore && (await p.evaluate(() => window.__settings)).kind === 'db', 'nothing in the folder was deleted, and the page lives in itself again')
+  // Cancel writes nothing
+  await p.click('#btn-settings'); await p.check('input[name="f-store"][value="drive"]'); await p.fill('#f-folder', 'https://drive.google.com/drive/folders/folder1'); await p.click('[data-act="settings-save"]'); await p.waitForTimeout(300)
+  const n = await p.evaluate(() => window.__drive.files.size)
+  await p.click('[data-act="move-cancel"]')
+  ok(await p.$('[data-move-plan]') === null && (await p.evaluate(() => window.__drive.files.size)) === n && (await p.evaluate(() => window.__settings)).kind === 'db', 'Cancel writes nothing')
+  ok(errors.length === 0, `no page errors ${errors.join(' | ')}`)
+  await p.close()
+}
+
+// 9. The move's safety: a stale dry run is shown again, a folder you cannot write to is refused, the backup holds both sides
+{
+  const { p, errors } = await open2({ settings: null })
+  await p.click('#btn-settings'); await p.check('input[name="f-store"][value="drive"]')
+  await p.fill('#f-folder', 'https://drive.google.com/drive/folders/folder1'); await p.click('[data-act="settings-save"]'); await p.waitForTimeout(400)
+  await p.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no clipboard')) })
+  await p.click('[data-act="move-backup"]'); await p.waitForTimeout(200)
+  const backup = JSON.parse(await p.textContent('[data-move-backup]'))
+  ok(backup.shown.commands.old && backup.destination.commands.hello && backup.destination.modes.greet, 'the backup holds the shown library and the destination')
+  await p.evaluate(({ t }) => window.__drive.files.set('late', { title: 'kata-library 000002 2026-12-18T12-00-00Z 0099.json', text: t }), { t: snap(2, { ...lib, commands: { ...lib.commands, old: { title: 'Their old', gate: 'continue', instruction: 'X.' } } }, 'mac-c', null).text })
+  const created = await p.evaluate(() => window.__drive.created.length)
+  await p.click('[data-act="move-confirm"]'); await p.waitForTimeout(400)
+  ok((await p.evaluate(() => window.__drive.created.length)) === created && (await p.evaluate(() => window.__settings)) === null && /1 replaced.*old/s.test(await p.textContent('[data-move-plan]')), 'a dry run that went stale copies nothing and shows the new plan')
+  ok((await p.textContent('[data-move-plan]')).includes('Back up first'), 'replacing something asks for a backup first')
+  ok(errors.length === 0, `no page errors ${errors.join(' | ')}`)
+  await p.close()
+  const r = await open2({ settings: null, canAdd: false })
+  await r.p.click('#btn-settings'); await r.p.check('input[name="f-store"][value="drive"]')
+  await r.p.fill('#f-folder', 'https://drive.google.com/drive/folders/folder1'); await r.p.click('[data-act="settings-save"]'); await r.p.waitForTimeout(400)
+  ok(await r.p.$('[data-move-plan]') === null && (await r.p.textContent('#toast')).includes('cannot add files to that folder'), 'a folder you cannot add to is refused before any dry run')
+  await r.p.close()
+  const f = await open2({ settings: { kind: 'drive', folder: 'folder1', folderId: 'folder1', updatedAt: 't' }, failFirst: 'server_unavailable' })
+  await f.p.click('#btn-settings'); await f.p.check('input[name="f-store"][value="db"]'); await f.p.click('[data-act="settings-save"]'); await f.p.waitForTimeout(300)
+  ok(await f.p.$('[data-move-plan]') === null && (await f.p.textContent('#toast')).includes('not loaded'), 'a library that did not load is never copied')
   await f.p.close()
 }
 

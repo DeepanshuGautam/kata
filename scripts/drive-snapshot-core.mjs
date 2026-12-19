@@ -71,6 +71,28 @@ export function libraryProblems(lib) {
 }
 
 /** The library inside a library file, a snapshot, or a drive-base file. */
+/**
+ * What copying `source` into `dest` does, item by item, before anything is written. A copy sets every source item in
+ * the destination: `add` (new there), `replace` (there, different), `same` (there, already equal); `keep` lists what
+ * only the destination holds, which a copy leaves alone. Nothing is deleted from either side.
+ */
+export function copyPlan(source, dest) {
+  const plan = {}
+  for (const [coll, isMode] of [['commands', false], ['modes', true]]) {
+    const src = source?.[coll] ?? {}, dst = dest?.[coll] ?? {}
+    const p = { add: [], replace: [], same: [], keep: [] }
+    for (const [id, item] of Object.entries(src)) {
+      if (!(id in dst)) p.add.push(id)
+      else if (sameItem(item, dst[id], isMode)) p.same.push(id)
+      else p.replace.push(id)
+    }
+    for (const id of Object.keys(dst)) if (!(id in src)) p.keep.push(id)
+    for (const k of Object.keys(p)) p[k].sort()
+    plan[coll] = p
+  }
+  return plan
+}
+
 export function libraryOf(doc) {
   if (doc?.kata === 'library-snapshot') return doc.library
   if (doc?.snapshot?.kata === 'library-snapshot') return doc.snapshot.library
