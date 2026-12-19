@@ -1,4 +1,5 @@
 <title>Kata Library</title>
+<link rel="artifact-thumbnail" href="thumb.png">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
@@ -20,6 +21,8 @@ body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 32px}
 h1,h2,h3{text-wrap:balance;margin:0}
 button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:var(--radius);padding:6px 11px;cursor:pointer}
+a.button{display:inline-block;color:inherit;text-decoration:none;border:1px solid var(--line);border-radius:var(--radius);padding:6px 11px}
+a.button:hover{border-color:var(--accent)}
 button:hover{background:var(--soft)}
 button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
@@ -32,6 +35,8 @@ code,.mono{font-family:var(--mono);font-size:.86em}
 .eyebrow{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
 header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;padding-block:28px 18px;border-bottom:1px solid var(--line)}
 header.top h1{font-size:26px;font-weight:600;letter-spacing:-.01em}
+.brand{display:flex;align-items:center;gap:14px}
+.brand svg{width:44px;height:44px;flex:none;border-radius:10px}
 header.top p{margin:4px 0 0;color:var(--muted);max-width:60ch}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .status{font-size:13px;color:var(--muted)}
@@ -107,8 +112,11 @@ ul.params{margin:0;padding-left:18px;font-size:14px}
 
 <header class="top">
   <div>
-    <div class="eyebrow">Kata · Claude Code plugin</div>
-    <h1>Kata Library</h1>
+    <div class="brand">
+      <svg viewBox="0 0 1024 1024" role="img" aria-label="Kata"><rect width="1024" height="1024" rx="220" fill="#0f1418"/><path d="M122 230Q512 330 902 230V306Q512 392 122 306Z" fill="#e08a5a"/><rect x="268" y="338" width="78" height="522" fill="#e08a5a"/><rect x="678" y="338" width="78" height="522" fill="#e08a5a"/><rect x="194" y="440" width="636" height="56" fill="#e08a5a"/><rect x="471" y="352" width="82" height="88" fill="#e3e8eb"/></svg>
+      <div><div class="eyebrow">Kata · Claude Code plugin</div>
+      <h1>Kata Library</h1></div>
+    </div>
     <p>Commands are single instructions Claude follows. Modes are ordered sequences of commands. Every Claude Code session with the Kata plugin reads this library, and each command or mode can have its own slash command.</p>
   </div>
   <div class="toolbar">
@@ -575,6 +583,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
 
   // The Google Drive connector, by the name claude.ai shows it; the page calls it as the viewer (ADR 13).
   const DRIVE = 'Google Drive';
+  const DRIVE_TOOLS = ['search_files', 'download_file_content', 'create_file', 'get_file_metadata', 'trash_file'];
   const sha256 = async (text) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, '0')).join('');
   const savedByLabel = () => { try { return localStorage.getItem('kata.savedBy') || 'Kata Library page'; } catch (_) { return 'Kata Library page'; } };
 
@@ -593,12 +602,12 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
       rate_limited: 'Google Drive is busy. Try again in a moment.',
       server_unavailable: 'Google Drive did not answer. Try again in a moment.',
       upstream_error: 'Google Drive did not answer. Try again in a moment.',
-      blocked_by_policy: 'Your organization does not allow this page to use Google Drive.',
+      blocked_by_policy: 'The Google Drive tools this page uses are turned off: in your claude.ai connector settings (Settings, Connectors, Google Drive), or by your organization. Turn on search_files, download_file_content, create_file, get_file_metadata and trash_file, then try again.',
       empty: 'The Google Drive folder has no library yet.',
       no_valid_snapshot: 'No library file in the Google Drive folder passes its checks. Nothing was changed.',
       too_large: 'This library is too large to save from the page. Save it from the terminal with /kata-edit.',
     }[code];
-    return { code, text: text || `Google Drive answered: ${(e && e.message) || code || 'an unknown error'}.`, retry: ['approval_required', 'consent_required', 'rate_limited', 'server_unavailable', 'upstream_error'].includes(code), manage: ['not_granted', 'not_in_manifest'].includes(code) };
+    return { code, text: text || `Google Drive answered: ${(e && e.message) || code || 'an unknown error'}.`, retry: ['approval_required', 'consent_required', 'rate_limited', 'server_unavailable', 'upstream_error', 'blocked_by_policy'].includes(code), manage: ['not_granted', 'not_in_manifest'].includes(code) };
   }
 
   // The library as a snapshot in a Google Drive folder: one snapshot per apply, merged onto anyone who saved meanwhile.
@@ -741,7 +750,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
       const p = state.driveError;
       ed.innerHTML = `<header><div><div class="eyebrow">Google Drive</div><h2>The library could not be read</h2></div></header>
         <p class="status err">${esc(p.text)}</p>
-        <div class="actions">${p.retry ? '<button class="primary" data-act="drive-retry">Allow Google Drive</button>' : ''}${p.manage ? '<button data-act="drive-manage">Turn Google Drive on</button>' : ''}</div>`;
+        <div class="actions">${p.retry ? `<button class="primary" data-act="drive-retry">${['approval_required', 'consent_required'].includes(p.code) ? 'Allow Google Drive' : 'Try again'}</button>` : ''}${p.manage ? '<button data-act="drive-manage">Turn Google Drive on</button>' : ''}${p.settings || p.code === 'blocked_by_policy' ? '<a class="button" href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">Open connector settings</a>' : ''}</div>`;
       return;
     }
     if (state.conflicts && state.conflicts.length) {
@@ -1295,11 +1304,23 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     if (!globalThis.crypto?.subtle) { state.driveError = { text: 'This view cannot check files from Google Drive (it is not a secure page). Open the Kata Library page on claude.ai.' }; state.loaded.modes = state.loaded.commands = true; render(); return; }
     const mcp = await window.claude?.use?.('mcp');
     if (!mcp) { state.driveError = { text: 'Sign in to claude.ai to see this library: it lives in a Google Drive folder.' }; state.loaded.modes = state.loaded.commands = true; setStatus('Google Drive · unavailable here', true); render(); return; }
-    let fileArgs = false;
-    try { fileArgs = !!(await mcp.listTools()).fileArgs; } catch (_) { fileArgs = false; }
+    let fileArgs = false, listed = null;
+    try { listed = await mcp.listTools(); fileArgs = !!(listed && listed.fileArgs); } catch (_) { listed = null; }
+    // What claude.ai offers this page: connected or not, and which of the Drive tools it may call. Say exactly what is
+    // missing before any call fails with a vaguer error.
+    const server = listed && Array.isArray(listed.servers) ? listed.servers.find(x => x && x.server === DRIVE) : null;
+    if (server && server.authStatus && server.authStatus !== 'connected') { state.driveError = { text: 'Connect Google Drive in claude.ai (Settings, Connectors) to see this library: it lives in a Google Drive folder.', retry: true, settings: true }; state.loaded.modes = state.loaded.commands = true; setStatus('Google Drive · not connected', true); render(); return; }
+    if (server && Array.isArray(server.tools)) {
+      const offered = new Set(server.tools.map(x => typeof x === 'string' ? x : x && (x.name || x.tool)).filter(Boolean));
+      // A list whose entries carry no name this page knows is a format it cannot read: let the calls speak instead.
+      const missing = server.tools.length && !offered.size ? [] : DRIVE_TOOLS.filter(n => !offered.has(n));
+      if (missing.includes('search_files') || missing.includes('download_file_content')) { state.driveError = { text: `Google Drive is connected, but claude.ai does not let this page use ${missing.join(', ')}. Turn ${missing.length === 1 ? 'it' : 'them'} on in claude.ai, Settings, Connectors, Google Drive (each tool has its own switch), then try again.`, retry: true, settings: true }; state.loaded.modes = state.loaded.commands = true; setStatus('Google Drive · tools turned off', true); render(); return; }
+      state.driveMissing = missing;
+    }
     const store = driveStore(mcp, storage.folderId, fileArgs);
     state.store = { ...guarded(store), load: store.load, store: store.store, kind: 'drive' };
-    return loadDrive();
+    await loadDrive();
+    if ((state.driveMissing || []).length && !state.driveError) toast(`Read only here: turn on ${state.driveMissing.join(', ')} for Google Drive in claude.ai, Settings, Connectors, to edit.`);
   }
 
   // (Re)connect to wherever the library lives now, leaving the old one behind.
