@@ -14,6 +14,7 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 - The media are drawn at 60%, so the whole Kata Library page and the whole pane fit in each frame.
 
 ### Added
+- Choosing a Google Drive folder on the Kata Library page: Choose a folder… browses My Drive and Shared with me, opens folders through a breadcrumb, makes a new folder where you are, and fills in the one you use; Settings show where your commands and modes are stored as a path in Drive (My Drive › Kata › Library) with Open in Google Drive.
 - The page's Settings say where your commands and modes are stored, in plain terms: **Claude** (in this page) or **Google Drive** (a folder you choose), and in Drive mode show a Google Drive check: connected or not, and which of the five tools Kata uses claude.ai allows for the page, with Check again.
 - When Google Drive or its tools are not allowed, the page walks through the fix in order: allow Google Drive for this page (opens its permissions), turn on the five tools in the connector's permissions (opens the connector settings), and Try again.
 - The Kata Library page shows the Kata torii beside its heading and has a picture for its gallery card and link previews (`artifact/thumb.png`, rendered from the plugin icon by `mise run media`); `/kata-setup` publishes it with every new page.

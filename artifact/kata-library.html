@@ -23,6 +23,11 @@ h1,h2,h3{text-wrap:balance;margin:0}
 button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:var(--radius);padding:6px 11px;cursor:pointer}
 a.button{display:inline-block;color:inherit;text-decoration:none;border:1px solid var(--line);border-radius:var(--radius);padding:6px 11px}
 a.button:hover{border-color:var(--accent)}
+.picker{border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;margin-top:10px;display:grid;gap:8px}
+.picker-tabs{display:flex;gap:6px}.picker-tabs .on{border-color:var(--accent);font-weight:600}
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+ul.folders{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto;display:grid;gap:2px}
+ul.folders .folder{width:100%;text-align:left;border-color:transparent}ul.folders .folder:hover{border-color:var(--line)}
 ol.help-steps{margin:14px 0 0;padding-left:22px;display:grid;gap:14px}
 ol.help-steps li{padding-left:4px}
 ol.help-steps .actions{margin-top:8px}
@@ -855,6 +860,104 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
         ${d.params && Object.keys(d.params).length ? `<div class="eyebrow" style="margin:14px 0 6px">Params</div><ul class="params">${Object.entries(d.params).map(([k, v]) => `<li><code>${esc(k)}</code> = <code>${esc((v && v.default) || '')}</code>${v && v.description ? ` <span class="status">${esc(v.description)}</span>` : ''}</li>`).join('')}</ul>` : ''}
         <p class="status" style="margin-top:14px">${usedBy.length ? `Used by: ${usedBy.map(m => `<code>${esc(m)}</code>`).join(', ')}. ` : 'Not part of any mode. '}Run it alone with <code>/${esc(d.slash || 'kata run ' + id)}</code> ${copyBtn('/' + (d.slash || 'kata run ' + id))}</p>`}`;
   }
+  // ----- choosing a Google Drive folder, and showing where it is -----
+  const FOLDER_MIME = 'application/vnd.google-apps.folder';
+  const folderLink = (id) => `https://drive.google.com/drive/folders/${id}`;
+  async function driveCall(tool, input) {
+    const mcp = state.mcp || (state.mcp = await window.claude?.use?.('mcp'));
+    if (!mcp) { const e = new Error('no mcp'); e.code = 'server_not_connected'; throw e; }
+    return (await mcp.callTool(DRIVE, tool, input, { cache: false })).payload || {};
+  }
+  // Folder ids come from Drive itself ([A-Za-z0-9_-]); anything else never reaches a query.
+  const safeId = (id) => /^[\w-]+$/.test(String(id || '')) ? String(id) : null;
+
+  // The folder's place in Drive, walked up through its parents: My Drive › Kata › Library. A parent this viewer
+  // cannot read ends the walk (a folder someone shared shows from where it is visible).
+  async function folderPath(id) {
+    state.folderPaths = state.folderPaths || {};
+    if (state.folderPaths[id]) return state.folderPaths[id];
+    const names = []; let at = safeId(id); let cut = false;
+    for (let i = 0; at && i < 12; i++) {
+      let m;
+      try { m = await driveCall('get_file_metadata', { fileId: at, excludeContentSnippets: true }); } catch (_) { cut = true; break; }
+      if (!m || !m.title) { cut = true; break; }
+      names.unshift(m.title);
+      at = safeId(m.parentId);
+    }
+    const path = { names, cut, shared: cut && names.length > 0 };
+    state.folderPaths[id] = path;
+    return path;
+  }
+  const pathText = (p) => p ? `${p.cut ? '… › ' : ''}${p.names.join(' › ')}` : '';
+
+  function openPicker() {
+    state.picker = { scope: 'mine', trail: [{ id: 'root', title: 'My Drive' }], folders: [], loading: true, error: null, naming: false };
+    render(); return loadPicker();
+  }
+  async function loadPicker() {
+    const pk = state.picker; if (!pk) return;
+    const here = pk.trail[pk.trail.length - 1];
+    pk.loading = true; pk.error = null; render();
+    const query = pk.scope === 'shared' && pk.trail.length === 1
+      ? `sharedWithMe = true and mimeType = '${FOLDER_MIME}' and trashed = false`
+      : `parentId = '${safeId(here.id) || 'root'}' and mimeType = '${FOLDER_MIME}' and trashed = false`;
+    try {
+      const folders = []; let pageToken; let pages = 0;
+      do {
+        const r = await driveCall('search_files', { query, excludeContentSnippets: true, pageSize: 100, ...(pageToken ? { pageToken } : {}) });
+        for (const f of r.files || []) if (f && f.id && f.title && !folders.some(x => x.id === f.id)) folders.push({ id: f.id, title: f.title });
+        pageToken = r.nextPageToken; pages++;
+      } while (pageToken && pages < 5);
+      if (state.picker !== pk) return;
+      pk.folders = folders.sort((a, b) => a.title.localeCompare(b.title));
+    } catch (e) { if (state.picker === pk) pk.error = driveProblem(e).text; }
+    if (state.picker === pk) { pk.loading = false; render(); }
+  }
+  function pickerAt() { const pk = state.picker; return pk ? pk.trail[pk.trail.length - 1] : null; }
+  const pickerAtTop = () => { const pk = state.picker; return !pk || pk.trail.length === 1; };
+
+  function renderPicker() {
+    const pk = state.picker; if (!pk) return '';
+    const here = pickerAt();
+    const crumbs = pk.trail.map((c, i) => i === pk.trail.length - 1 ? `<strong>${esc(c.title)}</strong>` : `<button class="plain" data-act="picker-up" data-at="${i}">${esc(c.title)}</button>`).join(' <span class="hint">›</span> ');
+    const rows = pk.loading ? '<li class="hint">Loading folders…</li>' : pk.error ? `<li class="status err">${esc(pk.error)}</li>` : pk.folders.length ? pk.folders.map(f => `<li><button class="plain folder" data-act="picker-open" data-id="${esc(f.id)}" data-title="${esc(f.title)}"><span aria-hidden="true">▸</span> ${esc(f.title)}</button></li>`).join('') : '<li class="hint">No folders here.</li>';
+    return `<div class="picker" data-picker>
+      <div class="picker-tabs"><button class="plain${pk.scope === 'mine' ? ' on' : ''}" data-act="picker-scope" data-scope="mine">My Drive</button><button class="plain${pk.scope === 'shared' ? ' on' : ''}" data-act="picker-scope" data-scope="shared">Shared with me</button></div>
+      <div class="crumbs">${crumbs}</div>
+      <ul class="folders">${rows}</ul>
+      ${pk.naming ? `<div class="actions"><input id="f-newfolder" placeholder="New folder name" maxlength="120" style="flex:1;min-width:160px;width:auto"><button class="primary" data-act="picker-create">Create</button><button data-act="picker-naming">Cancel</button></div>` : ''}
+      <div class="actions">
+        <button class="primary" data-act="picker-use" ${pickerAtTop() ? 'disabled title="Open a folder first"' : ''}>Use ${pickerAtTop() ? 'a folder' : `“${esc(here.title)}”`}</button>
+        ${pk.scope === 'mine' || !pickerAtTop() ? '<button data-act="picker-naming">New folder here</button>' : ''}
+        <button data-act="picker-close">Close</button>
+      </div>
+    </div>`;
+  }
+  async function pickerCreate() {
+    const pk = state.picker; const name = ($('f-newfolder')?.value || '').trim();
+    if (!pk || !name) return toast('Give the new folder a name.');
+    const here = pickerAt();
+    try {
+      const made = await driveCall('create_file', { title: name, contentMimeType: FOLDER_MIME, ...(here.id === 'root' ? {} : { parentId: here.id }) });
+      if (!made || !made.id) return toast('Google Drive did not return the new folder. Try again.');
+      pk.naming = false; pk.trail.push({ id: made.id, title: made.title || name });
+      toast(`Created “${made.title || name}”`);
+      return loadPicker();
+    } catch (e) { return toast(driveProblem(e).text); }
+  }
+  function pickerUse() {
+    const pk = state.picker; if (!pk || pickerAtTop()) return;
+    const here = pickerAt();
+    state.folderPaths = state.folderPaths || {};
+    state.folderPaths[here.id] = { names: (pk.scope === 'shared' ? pk.trail.slice(1) : pk.trail).map(c => c.title), cut: pk.scope === 'shared', shared: pk.scope === 'shared' };
+    state.pickedFolder = { id: here.id, link: folderLink(here.id) };
+    state.picker = null;
+    render();
+    const input = $('f-folder'); if (input) input.value = folderLink(here.id);
+    const radio = document.querySelector('input[name="f-store"][value="drive"]'); if (radio) radio.checked = true;
+    toast(`Chosen: ${pathText(state.folderPaths[here.id])}. Press Save to store your commands and modes there.`);
+  }
+
   // What to check, in order, when the page cannot use Google Drive: the page's own permission, then the
   // connector's tools, then try again. Shown on the error panel and in Settings.
   function driveHelp() {
@@ -879,6 +982,11 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
   }
 
   function renderSettings(ed) {
+    const stNow = state.storage || {};
+    if (stNow.kind === 'drive' && safeId(stNow.folderId) && !(state.folderPaths && state.folderPaths[stNow.folderId]) && !state.pathAsked) {
+      state.pathAsked = true;
+      folderPath(stNow.folderId).then(() => { if (state.sel && state.sel.kind === 'settings' && !state.picker) render(); }, () => {});
+    }
     const st = state.storage || { kind: 'db' };
     const drive = st.kind === 'drive';
     const canSave = state.pageEditor && state.storageKnown;
@@ -889,11 +997,13 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
       <article class="about">
         <div class="eyebrow">Settings</div>
         <h2>Where your commands and modes are stored</h2>
-        <p class="lede">${drive ? `In <strong>Google Drive</strong>, in the folder <code>${esc(st.folder || st.folderId)}</code>. Everyone who can open that folder with Claude uses the same commands and modes.` : 'In <strong>Claude</strong>, inside this Kata Library page. Every Claude Code session connected to this page uses them.'}</p>
+        <p class="lede">${drive ? `In <strong>Google Drive</strong>, in the folder <span data-folder-path>${state.folderPaths && state.folderPaths[st.folderId] ? `<strong>${esc(pathText(state.folderPaths[st.folderId]))}</strong>` : `<code>${esc(st.folder || st.folderId)}</code>`}</span>. Everyone who can open that folder with Claude uses the same commands and modes. <a href="${esc(folderLink(safeId(st.folderId) || ''))}" target="_blank" rel="noopener">Open in Google Drive</a>` : 'In <strong>Claude</strong>, inside this Kata Library page. Every Claude Code session connected to this page uses them.'}</p>
         ${canSave ? `
         <div class="field"><label><input type="radio" name="f-store" value="db" ${drive ? '' : 'checked'} style="width:auto"> Claude <span class="hint">(this page)</span></label>
           <label><input type="radio" name="f-store" value="drive" ${drive ? 'checked' : ''} style="width:auto"> Google Drive <span class="hint">(a folder you choose)</span></label></div>
-        <div class="field"><label for="f-folder">Google Drive folder (its link or id)</label><input id="f-folder" value="${esc((st.folder && KataDrive.folderId(st.folder)) ? st.folder : (st.folderId || st.folder || ''))}" placeholder="https://drive.google.com/drive/folders/…" spellcheck="false">
+        <div class="field"><label for="f-folder">Google Drive folder (its link or id)</label><div class="actions" style="margin:0"><input id="f-folder" value="${esc(state.pickedFolder ? state.pickedFolder.link : (st.folder && KataDrive.folderId(st.folder)) ? st.folder : (st.folderId || st.folder || ''))}" placeholder="https://drive.google.com/drive/folders/…" spellcheck="false" style="flex:1;min-width:220px;width:auto"><button data-act="picker-open-root">Choose a folder…</button></div>
+          ${state.pickedFolder && state.folderPaths && state.folderPaths[state.pickedFolder.id] ? `<span class="hint">Chosen: ${esc(pathText(state.folderPaths[state.pickedFolder.id]))}</span>` : ''}
+          ${renderPicker()}
           <span class="hint">Kata checks the folder with your Google Drive connector; claude.ai may ask you to allow it.</span></div>
         <div class="field"><label><input type="checkbox" id="f-copy" checked style="width:auto"> Copy the commands and modes shown now when switching</label>
           <span class="hint">Every command and mode shown now is copied over the destination's versions; what only the destination holds stays. Nothing is deleted on either side, and you see what will happen first. Without a copy, the destination's own library is used as it is.</span></div>
@@ -1035,7 +1145,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
       if ((seen?.updatedAt || null) !== (state.storage?.updatedAt || null)) return toast(`Someone else just changed where the library lives. Reload the page to see it.${after}`);
       await state.db.doc('settings/storage').set(next);
     } catch (e) { return toast(`Could not save the setting. Check your edit access to this page.${after}`); }
-    state.storage = next;
+    state.storage = next; state.pickedFolder = null; state.pathAsked = false;
     toast(next.kind === 'drive' ? 'Your commands and modes are now stored in Google Drive' : 'Your commands and modes are now stored in Claude, in this page');
     await connect();
     select('settings');
@@ -1269,6 +1379,14 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
       case 'addstep': { syncDraftFromForm(); const v = $('f-add').value; if (v) state.draft.steps.push(v.startsWith('mode:') ? { mode: v.slice(5) } : { command: v }); return render(); }
       case 'import': return importJSON();
       case 'settings-save': return saveStorage();
+      case 'picker-open-root': return openPicker();
+      case 'picker-open': if (state.picker) { state.picker.trail.push({ id: b.dataset.id, title: b.dataset.title }); state.picker.naming = false; return loadPicker(); } return;
+      case 'picker-up': if (state.picker) { state.picker.trail = state.picker.trail.slice(0, Number(b.dataset.at) + 1); state.picker.naming = false; return loadPicker(); } return;
+      case 'picker-scope': if (state.picker) { state.picker.scope = b.dataset.scope; state.picker.trail = [{ id: 'root', title: b.dataset.scope === 'shared' ? 'Shared with me' : 'My Drive' }]; return loadPicker(); } return;
+      case 'picker-naming': if (state.picker) { state.picker.naming = !state.picker.naming; render(); setTimeout(() => $('f-newfolder')?.focus(), 0); } return;
+      case 'picker-create': return pickerCreate();
+      case 'picker-use': return pickerUse();
+      case 'picker-close': state.picker = null; return render();
       case 'move-confirm': return confirmMove();
       case 'move-cancel': state.movePlan = null; state.moveTarget = null; return render();
       case 'move-backup': { const txt = JSON.stringify({ kata: 'move-backup', at: now(), shown: shownLibrary(), destination: state.movePlan ? state.movePlan.dest : null }, null, 2); return (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Backup copied: paste it somewhere safe'), () => { if (state.movePlan) state.movePlan.backup = txt; render(); toast('Select and copy the backup below.'); }); }
