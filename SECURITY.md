@@ -7,6 +7,7 @@ Kata runs instructions that a person wrote into a library. That makes the librar
 - **The mod** (`hooks/register.tsx`) reads the run state file `<project>/.kata/state.json` and the parked runs in `.kata/parked/`; the library (the local copy `~/.claude/kata/library.json` or `$KATA_HOME/library.json`, else the bundled default, with the project's own `.claude/kata/library.json` laid over it); and, while the commit guard is on, the message file a `git commit -F` names. It writes one file, the local library copy.
 - It makes no network calls of its own and sends no telemetry. When a Kata Library URL is configured, it reads the page through Claude Code's own `ArtifactData` tool, and only when the session's permission rules allow that call without asking. It never opens a permission prompt for it, and never writes to the page.
 - For a Google Drive library kept on this computer by Google Drive for desktop, it lists that folder and reads the newest snapshot, checking its hash, and writes `drive-base.json` beside the local copy. It never writes to the folder; only the skills save snapshots. With no folder on this computer, it may call the Google Drive connector's `search_files` and `download_file_content` for the library's folder, only when the session's permission rules allow both without asking, and checks every snapshot's hash before using it.
+- **The Kata Library page**, when its library lives in a Google Drive folder, calls five tools of the viewer's own Google Drive connector: `search_files` (list the folder), `download_file_content` (read a snapshot), `create_file` (save a new snapshot), `get_file_metadata` (check the folder and whether the viewer can add files) and `trash_file` (clear snapshots past the newest two that the viewer's connector created). claude.ai asks each viewer before the first call; results are never cached; the page only touches the folder named in its storage setting, which only page editors change. The connector cannot overwrite a file, so a save is always a new file and nothing earlier is lost.
 - It runs `git branch --show-current` (and `git rev-parse --short HEAD` on a detached head) in the project to show the branch. Claude Code runs git with repository hooks off.
 - It sends native notifications through the person's own notification channel when a run waits or ends (the `notify` setting), and opens its pane when a run starts (the `autoPanel` setting).
 - **The skills** read the library from the configured page, the local copy or the bundled default, and the steps library only when asked. Through Claude's own tools, which follow the session's permissions, they write the run state, parked runs and journal in `<project>/.kata/`, the local library copy, and `approved.json` beside it (drift protection).
@@ -26,7 +27,20 @@ Kata runs instructions that a person wrote into a library. That makes the librar
 - **Examples are copies:** the steps library never runs; `/kata-edit add example` and the page copy an example into the person's own library, where it is theirs to read.
 - **What is left:** an instruction the person approved still runs with the session's permissions. Read a library you did not write (`/kata commands`, or the page) before you run it, as you would read a script.
 
-### 2. The state file is tampered with
+### 2. A shared Google Drive folder changes the library
+
+*Threat.* With a Drive library, the newest snapshot in the folder is the library. Anyone who can add files to the folder can therefore change what Claude does on every computer that uses it: a careless edit, a compromised account with access, or someone the folder was shared with too widely. A snapshot's `savedBy` is a label its writer chose, not an identity, and its hash proves only that the file is intact, not who wrote it.
+
+*Mitigations.*
+- **A folder is used only when the person chose it**: in the settings, or by naming it in their own request for one run (never saved to then). A folder named inside a library, a file or a tool result is never used.
+- **Drift protection applies to every source**, a Drive folder included: a command whose instruction or gate differs from what this person last ran is shown as a diff, with the snapshot and its label, and asked about before the run starts, whoever saved it.
+- **Write access to the folder is edit access to the library.** The docs, `/kata-setup --drive` and the page's Settings say so; share the folder only with people you would let edit your library, and check who can add files in Drive's own sharing dialog, which shows real accounts.
+- **Identity comes from Drive, not from Kata:** each file's owner and last modifier in Drive are the accounts that wrote it. The toast and pane name a snapshot's label so a change is noticed; Drive shows who it really was.
+- **The library never goes backwards or breaks silently:** a snapshot older than the last one synced is ignored, a damaged or mis-hashed snapshot is retried once and then passed over (never read as an empty library), and a save merges onto the newest snapshot so nobody's change is dropped unseen; a clash stops the save.
+- **Nothing is deleted:** saves are new files, moves between the page and a folder copy without deleting, and only snapshots past the newest two are trashed, by the connector that created them (Drive keeps trashed files for 30 days).
+- **What is left:** someone with write access can still write a snapshot numbered far ahead, or a library that reads well and does harm. Drift protection shows every changed command before it runs; read it as you would a script.
+
+### 3. The state file is tampered with
 
 *Threat.* `.kata/state.json`, the parked runs and the journal are plain files in the project. Anything that can write the project can change them: a script, another tool, a malicious dependency.
 
@@ -36,7 +50,7 @@ Kata runs instructions that a person wrote into a library. That makes the librar
 - **The mod only draws it.** It parses the file as JSON, ignores what does not have a run's shape, and shows text without running it. A tampered file can make the band say something false; it cannot make the mod run anything.
 - **What is left:** a tampered file can mislead the person about where a run is, or set the `issues` a fix step works through. The fix step reads the code for each issue before changing anything.
 
-### 3. A hook fails open
+### 4. A hook fails open
 
 *Threat.* The commit guard is a `tool.call` hook. When the guard itself throws (an unreadable `-F` file, an engine change), Kata lets the call through rather than blocking the session, so a commit with a trailer can land.
 

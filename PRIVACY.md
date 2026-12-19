@@ -15,6 +15,8 @@ They stay until you delete them.
 
 If you connect a Kata Library page, Kata reads that page, your own private claude.ai artifact, through Claude Code's own artifact tool, signed in as you. Nothing is sent to the page by the plugin's mod. The `/kata-edit` and `/kata-setup` skills write to it only when you ask them to.
 
+If your library lives in a Google Drive folder, Kata reads that folder through Google Drive for desktop on your computer, or through your own Google Drive connector, signed in as you. Google Drive itself shows everyone who can open the folder each file's owner and last modifier (their Google accounts), as it does for any shared file; Kata adds only the label you choose. Moving a library between a page and a folder copies it; the backup the page offers goes to your clipboard and nowhere else.
+
 ## What Claude sees
 
 Kata adds a short section to Claude's context with your Kata settings and the ids of your commands and modes, and the `/kata` skill gives Claude your commands as instructions. That is part of your own Claude Code session, handled under your account's terms.

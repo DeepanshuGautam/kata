@@ -41,11 +41,11 @@ run = "node scripts/release.mjs"
 
 [tasks."eval:smoke"]
 description = "Run the eval cases tagged smoke once each (dry run, confirm gate, commit guard); it uses the model, so it costs a little"
-run = 'claude plugin eval . --tag smoke --runs 1 --ablation none --max-cost-usd 2 --scaffold --trust-plugin --no-publish --allow-tools Write Edit "Bash(git *)" "Bash(mkdir *)" "Bash(printenv *)" "Bash(date *)"'
+run = 'claude plugin eval . --tag smoke --runs 1 --ablation none --max-cost-usd 2 --scaffold --trust-plugin --no-publish --allow-tools Write Edit "Bash(git *)" "Bash(mkdir *)" "Bash(printenv *)" "Bash(date *)" "Bash(node *)" "Bash(ls *)"'
 
 [tasks.eval]
 description = "Run every eval case three times (the full suite; a few dollars of model use)"
-run = 'claude plugin eval . --scaffold --trust-plugin --no-publish --ablation none --allow-tools Write Edit "Bash(git *)" "Bash(mkdir *)" "Bash(printenv *)" "Bash(date *)"'
+run = 'claude plugin eval . --scaffold --trust-plugin --no-publish --ablation none --allow-tools Write Edit "Bash(git *)" "Bash(mkdir *)" "Bash(printenv *)" "Bash(date *)" "Bash(node *)" "Bash(ls *)"'
 
 [tasks."test:page"]
 description = "Browser tests of the Kata Library page (Playwright): its database and its Google Drive folder, with stand-in stores. Not part of `mise run ci`: it needs a browser"
