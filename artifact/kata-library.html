@@ -23,6 +23,11 @@ h1,h2,h3{text-wrap:balance;margin:0}
 button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:var(--radius);padding:6px 11px;cursor:pointer}
 a.button{display:inline-block;color:inherit;text-decoration:none;border:1px solid var(--line);border-radius:var(--radius);padding:6px 11px}
 a.button:hover{border-color:var(--accent)}
+ol.help-steps{margin:14px 0 0;padding-left:22px;display:grid;gap:14px}
+ol.help-steps li{padding-left:4px}
+ol.help-steps .actions{margin-top:8px}
+ul.tool-check{list-style:none;padding:0;margin:8px 0;display:flex;flex-wrap:wrap;gap:6px 16px}
+ul.tool-check .ok{color:var(--ok)} ul.tool-check .no{color:var(--danger)}
 button:hover{background:var(--soft)}
 button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
@@ -607,6 +612,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
       no_valid_snapshot: 'No library file in the Google Drive folder passes its checks. Nothing was changed.',
       too_large: 'This library is too large to save from the page. Save it from the terminal with /kata-edit.',
     }[code];
+    if (['blocked_by_policy', 'not_granted', 'not_in_manifest'].includes(code)) return { code, text: code === 'blocked_by_policy' ? 'claude.ai does not let this page use a Google Drive tool it needs. It may be switched off for this page or in the connector, or not offered to pages at all.' : 'Google Drive is switched off for this page.', help: true };
     return { code, text: text || `Google Drive answered: ${(e && e.message) || code || 'an unknown error'}.`, retry: ['approval_required', 'consent_required', 'rate_limited', 'server_unavailable', 'upstream_error', 'blocked_by_policy'].includes(code), manage: ['not_granted', 'not_in_manifest'].includes(code) };
   }
 
@@ -703,7 +709,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     const a = cur || { kind: 'db' }, b = state.storage || { kind: 'db' };
     if (a.kind !== b.kind || (a.folderId || '') !== (b.folderId || '')) {
       const e = new Error('moved'); e.code = 'moved';
-      toast('The library now lives somewhere else. Reload the page.');
+      toast('Your commands and modes are now stored somewhere else. Reload the page.');
       throw e;
     }
   }
@@ -748,9 +754,10 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     if (state.sel && state.sel.kind === 'settings') { renderSettings(ed); return; }
     if (state.driveError) {
       const p = state.driveError;
-      ed.innerHTML = `<header><div><div class="eyebrow">Google Drive</div><h2>The library could not be read</h2></div></header>
+      ed.innerHTML = `<header><div><div class="eyebrow">Google Drive</div><h2>Your commands and modes could not be read from Google Drive</h2></div></header>
         <p class="status err">${esc(p.text)}</p>
-        <div class="actions">${p.retry ? `<button class="primary" data-act="drive-retry">${['approval_required', 'consent_required'].includes(p.code) ? 'Allow Google Drive' : 'Try again'}</button>` : ''}${p.manage ? '<button data-act="drive-manage">Turn Google Drive on</button>' : ''}${p.settings || p.code === 'blocked_by_policy' ? '<a class="button" href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">Open connector settings</a>' : ''}</div>`;
+        ${p.help ? driveHelp() : ''}
+        <div class="actions">${p.help ? '' : p.retry ? `<button class="primary" data-act="drive-retry">${['approval_required', 'consent_required'].includes(p.code) ? 'Allow Google Drive' : 'Try again'}</button>` : ''}${p.manage ? '<button data-act="drive-manage">Turn Google Drive on</button>' : ''}${!p.help && (p.settings || p.code === 'blocked_by_policy') ? '<a class="button" href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">Open connector settings</a>' : ''}</div>`;
       return;
     }
     if (state.conflicts && state.conflicts.length) {
@@ -848,26 +855,51 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
         ${d.params && Object.keys(d.params).length ? `<div class="eyebrow" style="margin:14px 0 6px">Params</div><ul class="params">${Object.entries(d.params).map(([k, v]) => `<li><code>${esc(k)}</code> = <code>${esc((v && v.default) || '')}</code>${v && v.description ? ` <span class="status">${esc(v.description)}</span>` : ''}</li>`).join('')}</ul>` : ''}
         <p class="status" style="margin-top:14px">${usedBy.length ? `Used by: ${usedBy.map(m => `<code>${esc(m)}</code>`).join(', ')}. ` : 'Not part of any mode. '}Run it alone with <code>/${esc(d.slash || 'kata run ' + id)}</code> ${copyBtn('/' + (d.slash || 'kata run ' + id))}</p>`}`;
   }
+  // What to check, in order, when the page cannot use Google Drive: the page's own permission, then the
+  // connector's tools, then try again. Shown on the error panel and in Settings.
+  function driveHelp() {
+    return `<ol class="help-steps">
+      <li><strong>Allow Google Drive for this page.</strong> Open this page's permissions and switch Google Drive on.
+        <div class="actions"><button data-act="drive-manage">Open this page's permissions</button></div></li>
+      <li><strong>Turn on the Google Drive tools Kata uses.</strong> In claude.ai, open Customize, Connectors, Google Drive, its permissions, and allow ${DRIVE_TOOLS.map(n => `<code>${n}</code>`).join(', ')}. Each tool has its own switch; reading needs the first two, editing all five.
+        <div class="actions"><a class="button" href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">Open connector settings</a></div></li>
+      <li><strong>Try again.</strong> Kata checks Google Drive and the tools again.
+        <div class="actions"><button class="primary" data-act="drive-retry">Try again</button></div></li>
+    </ol>`;
+  }
+
+  // The Google Drive check in Settings: connected or not, and which tools claude.ai lets this page use.
+  function driveCheck() {
+    const c = state.driveCheck;
+    if (!c) return '<p class="hint">Not checked yet.</p>';
+    const rows = DRIVE_TOOLS.map(n => `<li>${c.offered.includes(n) ? '<span class="ok">✓</span>' : '<span class="no">✗</span>'} <code>${n}</code></li>`).join('');
+    return `<p>${c.connected ? 'Google Drive is <strong>connected</strong>.' : 'Google Drive is <strong>not connected</strong> for you.'} ${c.missing.length ? `${c.missing.length} of the ${DRIVE_TOOLS.length} tools Kata uses ${c.missing.length === 1 ? 'is' : 'are'} not allowed for this page.` : 'Every tool Kata uses is allowed.'}</p>
+      <ul class="tool-check">${rows}</ul>
+      ${c.missing.length || !c.connected ? driveHelp() : '<div class="actions"><button data-act="drive-retry">Check again</button></div>'}`;
+  }
+
   function renderSettings(ed) {
     const st = state.storage || { kind: 'db' };
     const drive = st.kind === 'drive';
     const canSave = state.pageEditor && state.storageKnown;
-    const why = !state.pageEditor ? 'Only people with edit access to this page choose where its library lives.' : !state.storageKnown ? 'Kata could not read this setting just now, so it cannot be changed. Reload the page to try again.' : '';
+    const why = !state.pageEditor ? 'Only people with edit access to this page choose where its commands and modes are stored.' : !state.storageKnown ? 'Kata could not read this setting just now, so it cannot be changed. Reload the page to try again.' : '';
     const d = state.drive || {};
     const terminal = drive ? `/kata-setup --drive ${st.folder || st.folderId}` : '';
     ed.innerHTML = `
       <article class="about">
         <div class="eyebrow">Settings</div>
-        <h2>Where the library lives</h2>
-        <p class="lede">${drive ? `In a Google Drive folder: <code>${esc(st.folder || st.folderId)}</code>. Everyone who can open the folder with Claude uses the same library.` : 'In this page. Every Claude Code session connected to it reads it.'}</p>
+        <h2>Where your commands and modes are stored</h2>
+        <p class="lede">${drive ? `In <strong>Google Drive</strong>, in the folder <code>${esc(st.folder || st.folderId)}</code>. Everyone who can open that folder with Claude uses the same commands and modes.` : 'In <strong>Claude</strong>, inside this Kata Library page. Every Claude Code session connected to this page uses them.'}</p>
         ${canSave ? `
-        <div class="field"><label><input type="radio" name="f-store" value="db" ${drive ? '' : 'checked'} style="width:auto"> This page</label>
-          <label><input type="radio" name="f-store" value="drive" ${drive ? 'checked' : ''} style="width:auto"> A Google Drive folder</label></div>
-        <div class="field"><label for="f-folder">Google Drive folder (its link or id)</label><input id="f-folder" value="${esc(st.folder || '')}" placeholder="https://drive.google.com/drive/folders/…" spellcheck="false">
+        <div class="field"><label><input type="radio" name="f-store" value="db" ${drive ? '' : 'checked'} style="width:auto"> Claude <span class="hint">(this page)</span></label>
+          <label><input type="radio" name="f-store" value="drive" ${drive ? 'checked' : ''} style="width:auto"> Google Drive <span class="hint">(a folder you choose)</span></label></div>
+        <div class="field"><label for="f-folder">Google Drive folder (its link or id)</label><input id="f-folder" value="${esc((st.folder && KataDrive.folderId(st.folder)) ? st.folder : (st.folderId || st.folder || ''))}" placeholder="https://drive.google.com/drive/folders/…" spellcheck="false">
           <span class="hint">Kata checks the folder with your Google Drive connector; claude.ai may ask you to allow it.</span></div>
-        <div class="field"><label><input type="checkbox" id="f-copy" checked style="width:auto"> Copy this library there when switching</label>
+        <div class="field"><label><input type="checkbox" id="f-copy" checked style="width:auto"> Copy the commands and modes shown now when switching</label>
           <span class="hint">Every command and mode shown now is copied over the destination's versions; what only the destination holds stays. Nothing is deleted on either side, and you see what will happen first. Without a copy, the destination's own library is used as it is.</span></div>
-        ${state.movePlan ? renderMovePlan(state.movePlan) : '<div class="actions"><button class="primary" data-act="settings-save">Save where the library lives</button></div>'}` : `<p class="readonly-note">${esc(why)}</p>`}
+        ${state.movePlan ? renderMovePlan(state.movePlan) : '<div class="actions"><button class="primary" data-act="settings-save">Save</button></div>'}` : `<p class="readonly-note">${esc(why)}</p>`}
+
+        ${drive ? `<h3>Google Drive</h3>${driveCheck()}` : ''}
 
         <h3>Your saves</h3>
         <p>Snapshots you save to Google Drive from this page carry this label, so others can tell who saved them. Kept in this browser; never an email address.</p>
@@ -990,7 +1022,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
       next = { kind: 'drive', folder, folderId, updatedAt: now() };
     }
     const cur0 = state.storage || { kind: 'db' };
-    if (next.kind === cur0.kind && (next.folderId || '') === (cur0.folderId || '')) return toast('The library already lives there.');
+    if (next.kind === cur0.kind && (next.folderId || '') === (cur0.folderId || '')) { toast(next.kind === 'drive' ? 'They are already stored in this Google Drive folder. Checking Google Drive again.' : 'They are already stored in Claude, in this page.'); if (next.kind === 'drive') { await connect(); select('settings'); } return; }
     if ($('f-copy')?.checked) return planMove(next);
     return writeStorage(next);
   }
@@ -1004,7 +1036,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
       await state.db.doc('settings/storage').set(next);
     } catch (e) { return toast(`Could not save the setting. Check your edit access to this page.${after}`); }
     state.storage = next;
-    toast(next.kind === 'drive' ? 'The library now lives in the Google Drive folder' : 'The library now lives in this page');
+    toast(next.kind === 'drive' ? 'Your commands and modes are now stored in Google Drive' : 'Your commands and modes are now stored in Claude, in this page');
     await connect();
     select('settings');
   }
@@ -1242,7 +1274,9 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
       case 'move-backup': { const txt = JSON.stringify({ kata: 'move-backup', at: now(), shown: shownLibrary(), destination: state.movePlan ? state.movePlan.dest : null }, null, 2); return (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Backup copied: paste it somewhere safe'), () => { if (state.movePlan) state.movePlan.backup = txt; render(); toast('Select and copy the backup below.'); }); }
       case 'settings-label': { const v = $('f-label').value.trim().slice(0, 60); try { localStorage.setItem('kata.savedBy', v); } catch (_) {} toast(v ? `Your saves are labelled ${v}` : 'Your saves use the default label'); return render(); }
       case 'drive-sync': return syncDrive();
-      case 'drive-retry': case 'drive-reload': state.conflicts = null; state.editing = false; state.draft = null; return loadDrive();
+      // Try again starts over (the tool check included); Load the newest re-reads through the connection there is.
+      case 'drive-retry': state.conflicts = null; state.editing = false; state.draft = null; return connect();
+      case 'drive-reload': state.conflicts = null; state.editing = false; state.draft = null; return state.store && state.store.kind === 'drive' ? loadDrive() : connect();
       case 'drive-dismiss': state.conflicts = null; return render();
       case 'drive-manage': return window.claude?.use?.('permissions').then(p => p?.manage?.()).catch(() => toast('Open this page’s Permissions menu to turn Google Drive on.'));
     }
@@ -1260,6 +1294,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
 
   // ----- store -----
   async function loadDrive() {
+    if (!state.store || state.store.kind !== 'drive') return connect();
     state.driveError = null;
     setStatus('Google Drive · loading…');
     render();
@@ -1309,12 +1344,18 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     // What claude.ai offers this page: connected or not, and which of the Drive tools it may call. Say exactly what is
     // missing before any call fails with a vaguer error.
     const server = listed && Array.isArray(listed.servers) ? listed.servers.find(x => x && x.server === DRIVE) : null;
+    {
+      const names = server && Array.isArray(server.tools) ? server.tools.map(x => typeof x === 'string' ? x : x && (x.name || x.tool)).filter(Boolean) : [];
+      const readable = !server || !Array.isArray(server.tools) || !server.tools.length || names.length;
+      state.driveCheck = { connected: !!server && server.authStatus !== 'needs_reauth', offered: readable && server && Array.isArray(server.tools) && server.tools.length ? names : (server && Array.isArray(server.tools) && !server.tools.length ? [] : DRIVE_TOOLS.slice()), missing: [] };
+      state.driveCheck.missing = DRIVE_TOOLS.filter(n => !state.driveCheck.offered.includes(n));
+    }
     if (server && server.authStatus && server.authStatus !== 'connected') { state.driveError = { text: 'Connect Google Drive in claude.ai (Settings, Connectors) to see this library: it lives in a Google Drive folder.', retry: true, settings: true }; state.loaded.modes = state.loaded.commands = true; setStatus('Google Drive · not connected', true); render(); return; }
     if (server && Array.isArray(server.tools)) {
       const offered = new Set(server.tools.map(x => typeof x === 'string' ? x : x && (x.name || x.tool)).filter(Boolean));
       // A list whose entries carry no name this page knows is a format it cannot read: let the calls speak instead.
       const missing = server.tools.length && !offered.size ? [] : DRIVE_TOOLS.filter(n => !offered.has(n));
-      if (missing.includes('search_files') || missing.includes('download_file_content')) { state.driveError = { text: `Google Drive is connected, but claude.ai does not let this page use ${missing.join(', ')}. Turn ${missing.length === 1 ? 'it' : 'them'} on in claude.ai, Settings, Connectors, Google Drive (each tool has its own switch), then try again.`, retry: true, settings: true }; state.loaded.modes = state.loaded.commands = true; setStatus('Google Drive · tools turned off', true); render(); return; }
+      if (missing.includes('search_files') || missing.includes('download_file_content')) { state.driveError = { text: `Google Drive is connected, but claude.ai does not let this page use ${missing.join(', ')}.`, help: true }; state.loaded.modes = state.loaded.commands = true; setStatus('Google Drive · tools turned off', true); render(); return; }
       state.driveMissing = missing;
     }
     const store = driveStore(mcp, storage.folderId, fileArgs);

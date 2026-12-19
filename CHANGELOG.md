@@ -14,6 +14,8 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 - The media are drawn at 60%, so the whole Kata Library page and the whole pane fit in each frame.
 
 ### Added
+- The page's Settings say where your commands and modes are stored, in plain terms: **Claude** (in this page) or **Google Drive** (a folder you choose), and in Drive mode show a Google Drive check: connected or not, and which of the five tools Kata uses claude.ai allows for the page, with Check again.
+- When Google Drive or its tools are not allowed, the page walks through the fix in order: allow Google Drive for this page (opens its permissions), turn on the five tools in the connector's permissions (opens the connector settings), and Try again.
 - The Kata Library page shows the Kata torii beside its heading and has a picture for its gallery card and link previews (`artifact/thumb.png`, rendered from the plugin icon by `mise run media`); `/kata-setup` publishes it with every new page.
 - In Drive mode the page checks which Google Drive tools claude.ai lets it use before calling any: with none, or without the read tools, it names the missing tools and links to the connector settings; with only the read tools, the library shows read only and the page says which tools to turn on to edit.
 - SECURITY.md and PRIVACY.md cover a Google Drive library: the five Drive tools the page uses and when, what folder write access means (it is edit access to the library), why a snapshot's label is not an identity, and how drift protection shows a change from a shared folder, naming the snapshot and its label, before it runs.
@@ -57,6 +59,7 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 - `mise run ci` runs the CI checks locally. The GitHub workflow now runs only when started by hand.
 
 ### Fixed
+- Try again on a Google Drive problem starts the connection over, the tool check included, instead of failing with "Cannot read properties of null"; saving the folder already in use checks Google Drive again instead of only saying it is already there; the folder field is prefilled with a usable link or id.
 - A Google Drive tool switched off in the viewer's claude.ai connector settings no longer shows as "Your organization does not allow this page to use Google Drive": the page names the tools to turn on and where, with Try again.
 - A run goes on when the drift record (`approved.json`) cannot be written, and says so; the next run asks again. A refused write had stopped runs in the eval sandbox.
 - The commit guard counts a command as a commit only when the command itself runs git commit; a heredoc for another program that merely mentions a commit and a trailer is no longer refused. Found while writing the evals.

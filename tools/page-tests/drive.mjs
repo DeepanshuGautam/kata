@@ -15,7 +15,7 @@ function stub({ files, canAdd = true, failFirst = null, tools = ['search_files',
   const drive = window.__drive = { files: new Map(${JSON.stringify(files.map((f, i) => [`f${i + 1}`, f]))}), n: ${files.length}, created: [], failFirst: ${JSON.stringify(failFirst)} };
   const b64 = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
   const mcp = {
-    listTools: async () => ({ servers: [{ server: 'Google Drive', authStatus: 'connected', tools: ${JSON.stringify(tools)}.map(name => ({ name })) }] }),
+    listTools: async () => ({ servers: [{ server: 'Google Drive', authStatus: 'connected', tools: (window.__tools || ${JSON.stringify(tools)}).map(name => ({ name })) }] }),
     callTool: async (server, tool, input) => {
       if (drive.failFirst) { const code = drive.failFirst; drive.failFirst = null; throw { code, message: code }; }
       if (tool === 'search_files') return { payload: { files: [...drive.files].map(([id, f]) => ({ id, title: f.title })) } };
@@ -27,7 +27,7 @@ function stub({ files, canAdd = true, failFirst = null, tools = ['search_files',
   };
   const db = {
     collection: () => ({ onSnapshot: () => { window.__dbSubscribed = true; return () => {}; } }),
-    doc: (path) => ({ get: async () => ({ exists: path === 'settings/storage', data: () => ({ kind: 'drive', folder: 'x', folderId: 'folder1' }) }), set: async () => { window.__dbWrite = true; }, delete: async () => {} }),
+    doc: (path) => ({ get: async () => ({ exists: path === 'settings/storage', data: () => ({ kind: 'drive', folder: 'https://drive.google.com/drive/folders/folder1', folderId: 'folder1' }) }), set: async () => { window.__dbWrite = true; }, delete: async () => {} }),
   };
   window.claude = { use: async (n) => n === 'db' ? db : n === 'mcp' ? mcp : n === 'user' ? { canEdit: async () => true } : n === 'permissions' ? { manage: async () => {} } : null };
 })();</script>`
@@ -179,6 +179,18 @@ async function open2(opts) {
   const text = await p.textContent('#editor')
   ok(text.includes('does not let this page use search_files, download_file_content, create_file, get_file_metadata, trash_file') && await p.$('a[href="https://claude.ai/settings/connectors"]') !== null, 'no tools offered: the page names them and links to the connector settings')
   ok((await p.evaluate(() => window.__drive.created.length)) === 0 && (await p.textContent('#status')).includes('tools turned off'), 'and calls nothing')
+  ok((await p.$$('ol.help-steps li')).length === 3 && await p.$('[data-act="drive-manage"]') !== null && await p.$('ol.help-steps [data-act="drive-retry"]') !== null, 'the help walks through the page permission, the connector tools, and Try again')
+  await p.click('#btn-settings')
+  const check = await p.textContent('#editor')
+  ok(check.includes('Where your commands and modes are stored') && check.includes('5 of the 5 tools Kata uses are not allowed for this page') && (await p.$$('ul.tool-check .no')).length === 5, 'Settings shows where they are stored and which Google Drive tools are not allowed')
+  await p.click('[data-kind="mode"][data-id="greet"]').catch(() => {})
+  // The viewer turns the tools on, then presses Try again: the page starts over and loads the library.
+  await p.evaluate(() => { window.__tools = ['search_files', 'download_file_content', 'create_file', 'get_file_metadata', 'trash_file'] })
+  await p.click('[data-act="drive-retry"]'); await p.waitForTimeout(400)
+  ok(await p.$('[data-kind="mode"][data-id="greet"]') !== null && (await p.textContent('#status')).includes('000001'), 'after the tools are turned on, Try again loads the library')
+  // Saving the folder it already uses checks Google Drive again instead of stopping.
+  await p.click('#btn-settings'); await p.click('[data-act="settings-save"]'); await p.waitForTimeout(400)
+  ok((await p.textContent('#toast')).includes('Checking Google Drive again') && (await p.textContent('#status')).includes('000001'), 'saving the same folder re-checks Google Drive')
   ok(errors.length === 0, `no page errors ${errors.join(' | ')}`)
   await p.close()
   const r = await open({ files: [first], tools: ['search_files', 'download_file_content'] })
