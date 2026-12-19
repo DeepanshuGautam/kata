@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: kata-drive-drift
+description: A library in a local Google Drive-style folder, where a teammate's newer snapshot changed a command since the person last ran it; the run shows the change, names the snapshot, and asks before anything runs.
+tags: [drive, drift]
+context:
+  scaffold_script: scaffold.sh
