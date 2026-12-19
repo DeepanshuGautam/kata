@@ -189,3 +189,13 @@ test('a label given as a function is read at each save', async () => {
   assert.deepEqual(saved.map(x => x.savedBy).sort(), ['first', 'second'])
   assert.match(r.written, /^kata-library 000002 /)
 })
+
+test('a copy plan says what a copy adds, replaces and leaves, and deletes nothing', async () => {
+  const { copyPlan } = await import('./drive-snapshot-core.mjs')
+  const src = { version: 1, commands: { a: cmd('A'), b: cmd('B'), c: cmd('C') }, modes: { m: { name: 'M', steps: ['a'] } } }
+  const dst = { version: 1, commands: { b: cmd('B'), c: cmd('Other C'), d: cmd('D') }, modes: { m: { name: 'M', steps: ['a'], updatedAt: 'x' } } }
+  const plan = copyPlan(src, dst)
+  assert.deepEqual(plan.commands, { add: ['a'], replace: ['c'], same: ['b'], keep: ['d'] })
+  assert.deepEqual(plan.modes, { add: [], replace: [], same: ['m'], keep: [] })
+  assert.deepEqual(copyPlan(src, { commands: {}, modes: {} }).commands.add, ['a', 'b', 'c'])
+})
