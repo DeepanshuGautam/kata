@@ -482,7 +482,7 @@ async function registerLibrary($: EngineInterface, lib: Library, fromProject = 0
     source: librarySource,
     ...(syncedAt ? { syncedAt } : {}),
     ...(fromProject ? { fromProject } : {}),
-    ...(driveSnapshot ? { snapshot: driveSnapshot.name, ...(driveSnapshot.by ? { snapshotBy: driveSnapshot.by } : {}) } : {}),
+    ...(driveSnapshot ? { snapshot: driveSnapshot.name, ...(driveSnapshot.by ? { snapshotBy: driveSnapshot.by } : {}), ...(driveSnapshot.mine ? { snapshotMine: true } : {}) } : {}),
     modes: Object.entries(lib.modes)
       .map(([id, m]) => ({
         id,
@@ -522,7 +522,7 @@ async function driveSettings($: EngineInterface, folder: string, path: string): 
 }
 
 /** The Drive snapshot the local copy came from, as the mod last pulled or found it. */
-let driveSnapshot: { name: string; by?: string } | undefined
+let driveSnapshot: { name: string; by?: string; mine?: boolean } | undefined
 /** Failed reads of a snapshot, by name: a read can fail while Google Drive for desktop is still downloading it. */
 const driveFailures = new Map<string, number>()
 
@@ -623,11 +623,13 @@ async function adoptNewest($: EngineInterface, found: string[], readFile: (name:
   const home = await kataHome($)
   const basePath = `${home}/drive-base.json`
   const baseText = await $.fs.read(basePath).catch(() => undefined)
-  let base: { name?: string; sequence?: number } | null = null
-  try { base = typeof baseText === 'string' ? JSON.parse(baseText) as { name?: string; sequence?: number } : null } catch { base = null }
+  type DriveBase = { name?: string; sequence?: number; snapshot?: { savedBy?: string } }
+  let base: DriveBase | null = null
+  try { base = typeof baseText === 'string' ? JSON.parse(baseText) as DriveBase : null } catch { base = null }
   const newest = names[0] ?? ''
   if (base?.name === newest) {
-    if (!driveSnapshot) driveSnapshot = { name: newest }
+    const by = typeof base.snapshot?.savedBy === 'string' ? base.snapshot.savedBy : undefined
+    if (!driveSnapshot) driveSnapshot = { name: newest, ...(by ? { by, mine: !!label && by === label } : {}) }
     return 'unchanged'
   }
   for (const name of names) {
@@ -653,7 +655,7 @@ async function adoptNewest($: EngineInterface, found: string[], readFile: (name:
     const before = localPath ? await $.fs.read(localPath).then(t => parseLibrary(t), () => undefined) : undefined
     if (localPath) await $.fs.write(localPath, `${JSON.stringify(snap.library, null, 2)}\n`)
     await $.fs.write(basePath, `${JSON.stringify({ name, sequence: snap.sequence, libraryHash: snap.libraryHash, syncedAt: new Date().toISOString(), snapshot: snap }, null, 2)}\n`)
-    driveSnapshot = { name, ...(snap.savedBy ? { by: snap.savedBy } : {}) }
+    driveSnapshot = { name, ...(snap.savedBy ? { by: snap.savedBy, mine: !!label && snap.savedBy === label } : {}) }
     syncedAt = new Date().toISOString()
     cacheKey = ''
     await refreshLibrary($)
@@ -941,7 +943,7 @@ export const register: Register = (on, options) => {
       <Box flexDirection="column">
         <Text bold>Library</Text>
         <Text dimColor>
-          {info.source === 'artifact' ? 'Kata Library artifact' : info.source === 'drive' ? `Google Drive${info.snapshot ? ` · ${info.snapshot.slice(13, 19)}` : ''}${info.snapshotBy ? ` · ${info.snapshotBy}` : ''}` : info.source === 'cache' ? 'local copy' : 'no library yet'}
+          {info.source === 'artifact' ? 'Kata Library artifact' : info.source === 'drive' ? `Google Drive${info.snapshot ? ` · ${info.snapshot.slice(13, 19)}` : ''}${info.snapshotBy ? ` · ${info.snapshotBy}${info.snapshotMine ? ' (you)' : ''}` : ''}` : info.source === 'cache' ? 'local copy' : 'no library yet'}
           {info.syncedAt ? ` · synced ${hhmm(info.syncedAt)}` : ''}{info.fromProject ? ` + ${info.fromProject} from this project` : ''} · {info.modes.length} modes · {info.commands.length} commands
         </Text>
         {info.modes.length + info.commands.length === 0 && (

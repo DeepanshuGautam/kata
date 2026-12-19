@@ -44,7 +44,8 @@ test('the first sync takes the newest snapshot, registers its slash commands and
   expect(JSON.parse(world.files.get(BASE)?.text ?? '{}').name).toBe(first)
   expect(seen.toasts.filter(t => t.includes('Google Drive'))).toEqual([])
   const pane = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect(await pane.find({ type: 'Text', text: /Google Drive · 000001 · mac-b/ })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: /Google Drive · 000001 · mac-b · synced \d/ })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: /\(you\)/ })).toBeUndefined()
   const sync = await pane.find({ type: 'Button', key: 'refresh' }) as { props?: { label?: string } } | undefined
   expect(sync?.props?.label).toBe('Sync')
   await pane.unmount()
@@ -71,9 +72,13 @@ test('this computer\'s own save is taken in quietly', DRIVE, async ($, on) => {
   await start($)
   await snapshot(world, 2, lib({ hello: 'Mine' }), 'mac-a', first)
   await clock.advance(2000)
+  await clock.advance(2000)
 
   expect(seen.toasts.filter(t => t.includes('Google Drive'))).toEqual([])
   expect(JSON.parse(world.files.get(CACHE)?.text ?? '{}').commands.hello.title).toBe('Mine')
+  const pane = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await pane.find({ type: 'Text', text: /Google Drive · 000002 · mac-a \(you\)/ })).toBeDefined()
+  await pane.unmount()
 })
 
 test('a damaged newest snapshot is retried once, then passed over, and the library never goes backwards', DRIVE, async ($, on) => {

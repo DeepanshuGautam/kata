@@ -113,6 +113,7 @@ ul.params{margin:0;padding-left:18px;font-size:14px}
   </div>
   <div class="toolbar">
     <span id="status" class="status">Connecting…</span>
+    <button id="btn-sync" class="plain" hidden title="Read the newest library from the Google Drive folder">Sync</button>
     <button id="btn-examples" class="plain">Steps library</button>
     <button id="btn-about" class="plain">About</button>
     <button id="btn-settings" class="plain">Settings</button>
@@ -579,6 +580,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
   }
 
   // The library as a snapshot in a Google Drive folder: one snapshot per apply, merged onto anyone who saved meanwhile.
+  let driveBusy = null; // a Drive save or sync in progress; the other waits
   function driveStore(mcp, folderId, fileArgs) {
     const store = KataDrive.createDriveStore({
       callTool: (tool, input) => mcp.callTool(DRIVE, tool, input, { cache: false }).then(r => r.payload),
@@ -590,15 +592,20 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
       async load() {
         const r = await store.load();
         fill(r.library);
-        state.drive = { name: r.name, savedBy: r.savedBy, skipped: r.skipped };
+        state.drive = { name: r.name, savedBy: r.savedBy, skipped: r.skipped, syncedAt: now() };
         return r;
       },
       async apply(changes) {
+        while (driveBusy) await driveBusy;
+        let done; driveBusy = new Promise(res => { done = res; });
+        try { return await this.applyNow(changes); } finally { driveBusy = null; done(); }
+      },
+      async applyNow(changes) {
         const r = await store.save(changes);
         if (r.conflicts) { state.conflicts = r.conflicts; render(); const e = new Error('conflict'); e.code = 'conflict'; throw e; }
         state.conflicts = null;
         fill(r.library);
-        if (r.written) state.drive = { name: r.written, savedBy: savedByLabel(), skipped: [] };
+        state.drive = r.written ? { name: r.written, savedBy: savedByLabel(), skipped: [], syncedAt: now() } : { ...(state.drive || {}), syncedAt: now() };
         const notes = [r.merged ? 'merged with a newer save' : '', (r.keptForOthers || []).length ? `${r.keptForOthers.length} older snapshot${r.keptForOthers.length === 1 ? '' : 's'} left for their owner to clear` : ''].filter(Boolean);
         if (notes.length) toast(`Saved to Google Drive · ${notes.join(' · ')}`);
         driveStatus();
@@ -611,9 +618,49 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     for (const [id, d] of Object.entries(library.modes || {})) state.modes.set(id, d);
     state.loaded.modes = state.loaded.commands = true;
   }
+  const hhmm = (iso) => { try { return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (_) { return ''; } };
+  const ownLabel = () => { try { return localStorage.getItem('kata.savedBy') || ''; } catch (_) { return ''; } };
+  // "(you)" only for a viewer who set their own label: everyone else shares the default one.
+  const snapBy = (d) => d.savedBy ? `${d.savedBy}${ownLabel() && d.savedBy === ownLabel() ? ' (you)' : ''}` : '';
   function driveStatus() {
     const d = state.drive || {};
-    setStatus(`Google Drive${d.name ? ` · ${d.name.slice(13, 19)}` : ''}${d.savedBy ? ` · ${d.savedBy}` : ''} · ${state.canEdit ? 'you can edit' : 'read only'}`);
+    setStatus([`Google Drive${d.name ? ` · ${d.name.slice(13, 19)}` : ''}`, snapBy(d), d.syncedAt ? `synced ${hhmm(d.syncedAt)}` : '', state.canEdit ? 'you can edit' : 'read only'].filter(Boolean).join(' · '));
+  }
+
+  // Sync: read the folder's newest snapshot, whoever saved it. An edit in progress stays open (the next save merges
+  // onto what was read), and a failed sync keeps the library on screen.
+  let syncing = false;
+  async function syncDrive() {
+    if (syncing || !state.store || state.store.kind !== 'drive') return;
+    if (driveBusy) return toast('Saving to Google Drive. Sync again in a moment.');
+    if (state.driveError) return loadDrive();
+    syncing = true; const btn = $('btn-sync'); btn.disabled = true; btn.textContent = 'Syncing…';
+    const before = state.drive && state.drive.name;
+    syncDraftFromForm();
+    const open = state.editing && state.sel ? { kind: state.sel.kind, id: state.sel.id, map: state.sel.kind === 'mode' ? state.modes : state.commands } : null;
+    const was = open ? JSON.stringify(open.map.get(open.id) || null) : null;
+    let done; driveBusy = new Promise(r => { done = r; });
+    try {
+      await state.store.load();
+      // The other save touched what is being edited: say so, so saving never replaces it unseen.
+      if (open) {
+        const current = open.map.get(open.id), d = state.drive || {}, who = d.savedBy || 'Someone', snapNo = (d.name || '').slice(13, 19);
+        if (!current && was !== 'null') state.syncNotice = `${who} deleted this ${open.kind} in snapshot ${snapNo} while you were editing. Saving creates it again; Cancel drops your edit.`;
+        else if (JSON.stringify(current || null) !== was) state.syncNotice = `${who} changed this ${open.kind} in snapshot ${snapNo} while you were editing. Saving replaces their version; Cancel shows theirs.`;
+      }
+      try { state.canEdit = await state.store.store.canWrite(); } catch (_) {}
+      const d = state.drive;
+      toast(d.name === before ? `Already up to date · snapshot ${d.name.slice(13, 19)}` : `Synced · snapshot ${d.name.slice(13, 19)}${d.savedBy ? ` by ${snapBy(d)}` : ''}`);
+      // The open item was deleted by the other save: leave it, unless an edit of it is open (saving it re-creates it).
+      const sel = state.sel;
+      if (sel && !PAGES.has(sel.kind) && !state.editing && !(sel.kind === 'mode' ? state.modes : state.commands).has(sel.id)) state.sel = null;
+    } catch (e) {
+      toast(`Sync failed: ${driveProblem(e).text}`);
+    } finally {
+      driveBusy = null; done();
+      syncing = false; btn.disabled = false; btn.textContent = 'Sync';
+      driveStatus(); render();
+    }
   }
 
   // Before a write: when another tab or editor moved the library since this page read it, stop.
@@ -691,9 +738,12 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     if (state.sel.kind === 'examples') { renderExamples(ed); return; }
     const map = state.sel.kind === 'mode' ? state.modes : state.commands;
     const doc = map.get(state.sel.id);
+    if (!doc && state.editing && state.draft) { state.sel.kind === 'mode' ? renderMode(ed, state.sel.id, state.draft) : renderCommand(ed, state.sel.id, state.draft); return showSyncNotice(ed); }
     if (!doc) { ed.innerHTML = `<header><div><div class="eyebrow">${state.sel.kind}</div><h2>${esc(state.sel.id)}</h2></div></header><p class="status">This item no longer exists.</p>`; return; }
     state.sel.kind === 'mode' ? renderMode(ed, state.sel.id, doc) : renderCommand(ed, state.sel.id, doc);
+    showSyncNotice(ed);
   }
+  function showSyncNotice(ed) { if (state.editing && state.syncNotice) ed.insertAdjacentHTML('afterbegin', `<p class="status err" data-sync-notice>${esc(state.syncNotice)}</p>`); }
   const editBar = (kind) => state.canEdit
     ? (state.editing
       ? `<div class="actions"><button class="primary" data-act="save">Save</button><button data-act="cancel">Cancel</button></div>`
@@ -793,9 +843,9 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
         <h3>Who can edit</h3>
         <p>${drive ? `${state.canEdit ? 'You can' : 'You cannot'} add files to this folder. Everyone who can add files to the folder can change the library; people with edit access to this page choose where it lives.` : `${state.canEdit ? 'You can' : 'You cannot'} edit this library. People with edit access to this page can change it.`}</p>
 
-        ${drive ? `<h3>Last read</h3>
-        <p>${d.name ? `Snapshot ${esc(d.name.slice(13, 19))}${d.savedBy ? `, saved by ${esc(d.savedBy)}` : ''}.` : 'Not read yet.'}</p>
-        <div class="actions"><button data-act="drive-reload">Read the newest</button></div>` : ''}
+        ${drive ? `<h3>Last synced</h3>
+        <p>${d.name ? `Snapshot ${esc(d.name.slice(13, 19))}${d.savedBy ? `, saved by ${esc(snapBy(d))}` : ''}${d.syncedAt ? `, synced at ${esc(hhmm(d.syncedAt))}` : ''}. Sync reads the newest whenever you want it; saving always merges onto the newest first.` : 'Not read yet.'}</p>
+        <div class="actions"><button data-act="drive-sync">Sync now</button></div>` : ''}
 
         <h3>Terminals</h3>
         <p>${drive ? `Connect Claude Code to the folder with this line; terminals connected to this page are told the library moved.` : `Connect Claude Code to this page with <code>/kata-setup</code> and this page's link. Terminals that followed a Google Drive folder keep using it until they do.`}</p>
@@ -948,7 +998,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
   }
 
   // ----- editing -----
-  function startEdit() { const map = state.sel.kind === 'mode' ? state.modes : state.commands; state.draft = JSON.parse(JSON.stringify(map.get(state.sel.id))); if (state.sel.kind === 'mode') state.draft.steps = (state.draft.steps || []).map(asStep); state.editing = true; render(); }
+  function startEdit() { state.syncNotice = null; const map = state.sel.kind === 'mode' ? state.modes : state.commands; state.draft = JSON.parse(JSON.stringify(map.get(state.sel.id))); if (state.sel.kind === 'mode') state.draft.steps = (state.draft.steps || []).map(asStep); state.editing = true; render(); }
   function syncDraftFromForm() {
     if (!state.editing) return;
     if (state.sel.kind === 'mode') {
@@ -1043,6 +1093,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     if (b.id === 'btn-new-cmd') return newItem('command');
     if (b.id === 'btn-about') return select('about');
     if (b.id === 'btn-settings') return select('settings');
+    if (b.id === 'btn-sync') return syncDrive();
     if (b.id === 'btn-examples') return select('examples');
     if (b.dataset.act === 'add-example') return addExample(b.dataset.kind, b.dataset.id);
     if (b.dataset.copy) return copyText(b.dataset.copy);
@@ -1060,6 +1111,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
       case 'import': return importJSON();
       case 'settings-save': return saveStorage();
       case 'settings-label': { const v = $('f-label').value.trim().slice(0, 60); try { localStorage.setItem('kata.savedBy', v); } catch (_) {} toast(v ? `Your saves are labelled ${v}` : 'Your saves use the default label'); return render(); }
+      case 'drive-sync': return syncDrive();
       case 'drive-retry': case 'drive-reload': state.conflicts = null; state.editing = false; state.draft = null; return loadDrive();
       case 'drive-dismiss': state.conflicts = null; return render();
       case 'drive-manage': return window.claude?.use?.('permissions').then(p => p?.manage?.()).catch(() => toast('Open this page’s Permissions menu to turn Google Drive on.'));
@@ -1131,6 +1183,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
 
   // (Re)connect to wherever the library lives now, leaving the old one behind.
   async function connect() {
+    $('btn-sync').hidden = state.storage.kind !== 'drive';
     if (state.disconnect) state.disconnect();
     state.disconnect = null; state.conflicts = null; state.drive = null; state.driveError = null; state.editing = false; state.draft = null;
     state.commands.clear(); state.modes.clear(); state.loaded.modes = state.loaded.commands = false;

@@ -1,6 +1,6 @@
 # A Kata library in a Google Drive folder
 
-How Kata keeps a library in a Google Drive folder that several Claude accounts can open. Why it works this way is in [ADR 13](adr/0013-drive-library.md). The skills (`/kata`, `/kata-sync`, `/kata-edit`, `/kata-setup --drive`), the terminal pane and the Kata Library page all read and write the folder. A page is pointed at a folder in its Settings, by someone with edit access to the page; terminals connected to that page are then told the library moved.
+How Kata keeps a library in a Google Drive folder that several Claude accounts can open. Why it works this way is in [ADR 13](adr/0013-drive-library.md). The skills (`/kata`, `/kata-sync`, `/kata-edit`, `/kata-setup --drive`), the terminal pane and the Kata Library page all read and write the folder. A page is pointed at a folder in its Settings, by someone with edit access to the page; terminals connected to that page are then told the library moved. There are no live notices between viewers: Sync, on the page's toolbar and in the terminal pane, reads the folder's newest snapshot whenever you want it, and both show which snapshot they hold, who saved it ("(you)" for your own label) and when they synced. Saving always merges onto the newest snapshot first, and a sync that changed the item you are editing says so before you save.
 
 ## The folder
 
