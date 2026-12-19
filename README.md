@@ -9,7 +9,7 @@
 <sub>
 <b>Claude Code:</b> <code>/plugin install kata --marketplace DeepanshuGautam/kata</code><br/>
 <b>claude.ai and the desktop app:</b> Customize → Plugins → Add marketplace → <code>DeepanshuGautam/kata</code><br/>
-Latest: <a href="https://github.com/DeepanshuGautam/kata/releases/tag/kata--v0.2.0">Kata 0.2.0</a> |
+Latest: <a href="https://github.com/DeepanshuGautam/kata/releases/tag/kata--v0.1.1">Kata 0.1.1</a> (0.2.0 in progress) |
 <a href="CHANGELOG.md">Changelog</a> |
 <a href="https://github.com/DeepanshuGautam/kata/releases">All releases</a>
 </sub>
