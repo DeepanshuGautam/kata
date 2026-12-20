@@ -357,7 +357,20 @@
   "Google Drive is connected, but claude.ai does not let this page use {tools}.": "Google Drive कनेक्टेड है, लेकिन claude.ai इस पेज को {tools} इस्तेमाल नहीं करने देता।",
   "Google Drive · tools turned off": "Google Drive · टूल बंद हैं",
   "Read only here: turn on {tools} for Google Drive in claude.ai, Settings, Connectors, to edit.": "यहाँ केवल पढ़ने के लिए: संपादन के लिए claude.ai की Settings, Connectors में Google Drive के {tools} चालू करें।",
-  "Store unavailable in this view. Showing nothing to edit.": "इस व्यू में स्टोर उपलब्ध नहीं है। संपादित करने को कुछ नहीं दिख रहा।"
+  "Store unavailable in this view. Showing nothing to edit.": "इस व्यू में स्टोर उपलब्ध नहीं है। संपादित करने को कुछ नहीं दिख रहा।",
+  "Kata red": "Kata लाल",
+  "Indigo": "इंडिगो",
+  "Saffron": "केसरिया",
+  "Vermilion": "सिंदूरी",
+  "Leaf": "पत्ती हरा",
+  "Only people with edit access to this page change its colour.": "केवल इस पेज की संपादन अनुमति वाले लोग इसका रंग बदल सकते हैं।",
+  "Choose a colour.": "एक रंग चुनें।",
+  "Accent colour saved": "मुख्य रंग सेव किया गया",
+  "Back to Kata red": "वापस Kata लाल पर",
+  "Appearance": "रूप",
+  "The accent colour of this page: buttons, links and highlights. Everyone who opens the page sees the same colour; the page keeps it readable in light and dark.": "इस पेज का मुख्य रंग: बटन, लिंक और हाइलाइट। जो भी यह पेज खोलता है, उसे यही रंग दिखता है; पेज इसे लाइट और डार्क दोनों में पढ़ने योग्य रखता है।",
+  "Custom": "अपना रंग",
+  "Use this colour": "यह रंग इस्तेमाल करें"
  },
  "examples": {
   "commands": {

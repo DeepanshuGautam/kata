@@ -347,7 +347,20 @@
   "Google Drive is connected, but claude.ai does not let this page use {tools}.": "Google Drive 已连接，但 claude.ai 不允许此页面使用 {tools}。",
   "Google Drive · tools turned off": "Google Drive · 工具已关闭",
   "Read only here: turn on {tools} for Google Drive in claude.ai, Settings, Connectors, to edit.": "此处只读：如需编辑，请在 claude.ai 的 Settings、Connectors 中为 Google Drive 开启 {tools}。",
-  "Store unavailable in this view. Showing nothing to edit.": "此视图中存储不可用。没有可编辑的内容。"
+  "Store unavailable in this view. Showing nothing to edit.": "此视图中存储不可用。没有可编辑的内容。",
+  "Kata red": "Kata 红",
+  "Indigo": "靛蓝",
+  "Saffron": "藏红",
+  "Vermilion": "朱红",
+  "Leaf": "叶绿",
+  "Only people with edit access to this page change its colour.": "只有拥有此页面编辑权限的人才能更改它的颜色。",
+  "Choose a colour.": "请选择一种颜色。",
+  "Accent colour saved": "已保存强调色",
+  "Back to Kata red": "恢复为 Kata 红",
+  "Appearance": "外观",
+  "The accent colour of this page: buttons, links and highlights. Everyone who opens the page sees the same colour; the page keeps it readable in light and dark.": "此页面的强调色：按钮、链接和高亮。打开此页面的每个人看到的都是同一种颜色；页面会让它在浅色和深色模式下都清晰易读。",
+  "Custom": "自定义",
+  "Use this colour": "使用此颜色"
  },
  "examples": {
   "commands": {
