@@ -407,8 +407,8 @@
   "Website": "الموقع",
   "Other apps by the same developer": "تطبيقات أخرى من المطوّر نفسه",
   "command's gate ({gate})": "بوابة الأمر ({gate})",
-  "Connected, you can edit": "متصل، يمكنك التعديل",
-  "Connected, read only": "متصل، للقراءة فقط"
+  "Connected (Editable)": "متصل (قابل للتعديل)",
+  "Connected (View only)": "متصل (للعرض فقط)"
  },
  "examples": {
   "commands": {

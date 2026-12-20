@@ -357,8 +357,8 @@
   "Website": "网站",
   "Other apps by the same developer": "同一开发者的其他应用",
   "command's gate ({gate})": "命令的关卡 ({gate})",
-  "Connected, you can edit": "已连接，你可以编辑",
-  "Connected, read only": "已连接，只读"
+  "Connected (Editable)": "已连接（可编辑）",
+  "Connected (View only)": "已连接（仅查看）"
  },
  "examples": {
   "commands": {

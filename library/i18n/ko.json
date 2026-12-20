@@ -357,8 +357,8 @@
   "Website": "웹사이트",
   "Other apps by the same developer": "같은 개발자의 다른 앱",
   "command's gate ({gate})": "명령의 게이트 ({gate})",
-  "Connected, you can edit": "연결됨, 편집할 수 있습니다",
-  "Connected, read only": "연결됨, 읽기 전용"
+  "Connected (Editable)": "연결됨 (편집 가능)",
+  "Connected (View only)": "연결됨 (보기 전용)"
  },
  "examples": {
   "commands": {

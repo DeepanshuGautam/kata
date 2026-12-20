@@ -357,8 +357,8 @@
   "Website": "ウェブサイト",
   "Other apps by the same developer": "同じ開発者のほかのアプリ",
   "command's gate ({gate})": "コマンドのゲート ({gate})",
-  "Connected, you can edit": "接続済み、編集できます",
-  "Connected, read only": "接続済み、閲覧のみ"
+  "Connected (Editable)": "接続済み（編集可）",
+  "Connected (View only)": "接続済み（閲覧のみ）"
  },
  "examples": {
   "commands": {
