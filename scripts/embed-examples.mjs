@@ -1,4 +1,5 @@
-// Embeds library/examples.json (the steps library), the page's translations (library/i18n) and the Google Drive library code (scripts/drive-snapshot-core.mjs
+// Embeds library/examples.json (the steps library), the page's translations (library/i18n), the brand tokens
+// (design/tokens.css, generated from design/tokens.json by `mise run design:tokens`) and the Google Drive library code (scripts/drive-snapshot-core.mjs
 // and scripts/drive-store.mjs, as one KataDrive object) into artifact/kata-library.html between their markers, so the
 // published page carries them without reading the repository.
 // Usage: node scripts/embed-examples.mjs          rewrite the page
@@ -45,13 +46,22 @@ if (m < 0 || n < m) {
 }
 const langs = bundle()
 next = `${next.slice(0, m + ib.length)}${JSON.stringify(langs).replace(/</g, '\\u003c')}${next.slice(n)}`
+// The brand tokens: design/tokens.css as gk-design generated it.
+const tokens = readFileSync(new URL('design/tokens.css', root), 'utf8').trim()
+const tb = '/*TOKENS:BEGIN*/', te = '/*TOKENS:END*/'
+const o = next.indexOf(tb), q = next.indexOf(te)
+if (o < 0 || q < o) {
+  console.error('kata-library.html has no TOKENS markers')
+  process.exit(1)
+}
+next = `${next.slice(0, o + tb.length)}\n${tokens.replace(/<\/style/gi, '<\\/style')}\n${next.slice(q)}`
 if (process.argv.includes('--check')) {
   if (next !== html) {
     console.error('artifact/kata-library.html is out of date: run node scripts/embed-examples.mjs')
     process.exit(1)
   }
-  console.log('steps library, Drive code and languages embedded and current')
+  console.log('steps library, Drive code, languages and brand tokens embedded and current')
 } else {
   writeFileSync(page, next)
-  console.log(`embedded ${Object.keys(examples.commands).length} commands and ${Object.keys(examples.modes).length} modes, and the Drive code (${exported.length} names), and ${Object.keys(langs).length} languages`)
+  console.log(`embedded ${Object.keys(examples.commands).length} commands and ${Object.keys(examples.modes).length} modes, and the Drive code (${exported.length} names), and ${Object.keys(langs).length} languages, and the brand tokens`)
 }

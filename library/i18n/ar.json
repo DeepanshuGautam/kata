@@ -397,7 +397,20 @@
   "Google Drive is connected, but claude.ai does not let this page use {tools}.": "Google Drive متصل، لكن claude.ai لا يسمح لهذه الصفحة باستخدام {tools}.",
   "Google Drive · tools turned off": "Google Drive · الأدوات متوقفة",
   "Read only here: turn on {tools} for Google Drive in claude.ai, Settings, Connectors, to edit.": "للقراءة فقط هنا: للتعديل، شغّل {tools} لـ Google Drive في claude.ai ضمن Settings ثم Connectors.",
-  "Store unavailable in this view. Showing nothing to edit.": "التخزين غير متاح في هذا العرض. لا يوجد ما يُعدَّل."
+  "Store unavailable in this view. Showing nothing to edit.": "التخزين غير متاح في هذا العرض. لا يوجد ما يُعدَّل.",
+  "Kata red": "أحمر Kata",
+  "Indigo": "نيلي",
+  "Saffron": "زعفراني",
+  "Vermilion": "قرمزي",
+  "Leaf": "ورقي",
+  "Only people with edit access to this page change its colour.": "فقط من لديهم صلاحية تعديل هذه الصفحة يغيّرون لونها.",
+  "Choose a colour.": "اختر لونًا.",
+  "Accent colour saved": "حُفظ لون التمييز",
+  "Back to Kata red": "العودة إلى أحمر Kata",
+  "Appearance": "المظهر",
+  "The accent colour of this page: buttons, links and highlights. Everyone who opens the page sees the same colour; the page keeps it readable in light and dark.": "لون التمييز في هذه الصفحة: الأزرار والروابط والإبرازات. يرى كل من يفتح الصفحة اللون نفسه، وتحافظ الصفحة على وضوحه في الوضعين الفاتح والداكن.",
+  "Custom": "مخصص",
+  "Use this colour": "استخدام هذا اللون"
  },
  "examples": {
   "commands": {

@@ -17,7 +17,7 @@ description = "Copy the media (docs/media, and the website's copies) into gautam
 run = "node tools/media/export.mjs"
 
 [tasks.ci]
-description = "The CI checks, run locally (GitHub Actions runs them only when started by hand): validate, library schemas, embedded Steps library, every page language complete, the mod's tests, the scripts' tests, and the type-check when Claude Code's declarations are on this machine"
+description = "The CI checks, run locally (GitHub Actions runs them only when started by hand): validate, library schemas, embedded Steps library and brand tokens, every page language complete, the mod's tests, the scripts' tests, and the type-check when Claude Code's declarations are on this machine"
 run = [
   "claude plugin validate . --strict",
   "npx --yes -p ajv-cli@5.0.0 -p ajv-formats@3.0.1 ajv validate --spec=draft2020 -c ajv-formats -s schemas/library.schema.json -d library/default.json",
@@ -52,3 +52,7 @@ run = 'claude plugin eval . --scaffold --trust-plugin --no-publish --ablation no
 description = "Browser tests of the Kata Library page (Playwright): its database and its Google Drive folder, with stand-in stores. Not part of `mise run ci`: it needs a browser"
 depends = ["media:install"]
 run = ["cd tools && node page-tests/library.mjs", "cd tools && node page-tests/drive.mjs"]
+
+[tasks."design:tokens"]
+description = "Generate design/tokens.css from design/tokens.json with gk-design (gautam-kit-spec, path in GK_SPEC, default ~/development/gautam-kit-spec) and embed it in the Kata Library page"
+run = ['node "${GK_SPEC:-$HOME/development/gautam-kit-spec}/tools/design/bin/gk-design.mjs" generate --tokens design/tokens.json --css design/tokens.css', "node scripts/embed-examples.mjs"]

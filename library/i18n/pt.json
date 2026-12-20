@@ -367,7 +367,20 @@
   "Google Drive is connected, but claude.ai does not let this page use {tools}.": "O Google Drive está conectado, mas o claude.ai não deixa esta página usar {tools}.",
   "Google Drive · tools turned off": "Google Drive · ferramentas desativadas",
   "Read only here: turn on {tools} for Google Drive in claude.ai, Settings, Connectors, to edit.": "Somente leitura aqui: ative {tools} para o Google Drive em claude.ai, Settings, Connectors, para editar.",
-  "Store unavailable in this view. Showing nothing to edit.": "O armazenamento não está disponível nesta visualização. Não há nada para editar."
+  "Store unavailable in this view. Showing nothing to edit.": "O armazenamento não está disponível nesta visualização. Não há nada para editar.",
+  "Kata red": "Vermelho Kata",
+  "Indigo": "Índigo",
+  "Saffron": "Açafrão",
+  "Vermilion": "Vermelhão",
+  "Leaf": "Folha",
+  "Only people with edit access to this page change its colour.": "Só quem tem acesso de edição a esta página muda a cor dela.",
+  "Choose a colour.": "Escolha uma cor.",
+  "Accent colour saved": "Cor de destaque salva",
+  "Back to Kata red": "Voltar ao vermelho Kata",
+  "Appearance": "Aparência",
+  "The accent colour of this page: buttons, links and highlights. Everyone who opens the page sees the same colour; the page keeps it readable in light and dark.": "A cor de destaque desta página: botões, links e realces. Todos que abrem a página veem a mesma cor; a página a mantém legível no modo claro e no escuro.",
+  "Custom": "Personalizada",
+  "Use this colour": "Usar esta cor"
  },
  "examples": {
   "commands": {

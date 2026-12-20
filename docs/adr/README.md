@@ -17,3 +17,4 @@ Each file records one design decision: its context, the decision and what follow
 | 11 | [The checks run locally; GitHub CI runs only by hand](0011-local-ci.md) | 2026-11-19 |
 | 12 | [The public library is empty; examples live in a steps library](0012-empty-public-library.md) | 2026-11-15 |
 | 13 | [A library in a Google Drive folder, kept as snapshot files](0013-drive-library.md) | 2026-12-18 |
+| 14 | [The Kata Library page takes its look from brand tokens, not the kit's stylesheet](0014-page-brand-tokens.md) | 2026-12-20 |

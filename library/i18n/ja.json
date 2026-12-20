@@ -347,7 +347,20 @@
   "Google Drive is connected, but claude.ai does not let this page use {tools}.": "Google Drive は接続済みですが、claude.ai はこのページに {tools} の使用を許可していません。",
   "Google Drive · tools turned off": "Google Drive · ツールがオフ",
   "Read only here: turn on {tools} for Google Drive in claude.ai, Settings, Connectors, to edit.": "ここでは閲覧のみ：編集するには、claude.ai の Settings、Connectors で Google Drive の {tools} をオンにしてください。",
-  "Store unavailable in this view. Showing nothing to edit.": "この画面ではストアを利用できません。編集できるものはありません。"
+  "Store unavailable in this view. Showing nothing to edit.": "この画面ではストアを利用できません。編集できるものはありません。",
+  "Kata red": "Kata レッド",
+  "Indigo": "インディゴ",
+  "Saffron": "サフラン",
+  "Vermilion": "朱色",
+  "Leaf": "リーフ",
+  "Only people with edit access to this page change its colour.": "このページの色を変えられるのは、編集権限がある人だけです。",
+  "Choose a colour.": "色を選んでください。",
+  "Accent colour saved": "アクセントカラーを保存しました",
+  "Back to Kata red": "Kata レッドに戻す",
+  "Appearance": "外観",
+  "The accent colour of this page: buttons, links and highlights. Everyone who opens the page sees the same colour; the page keeps it readable in light and dark.": "このページのアクセントカラーです（ボタン、リンク、強調表示）。ページを開く人は全員同じ色で見ます。ライトでもダークでも読みやすい濃さに自動で調整されます。",
+  "Custom": "カスタム",
+  "Use this colour": "この色を使う"
  },
  "examples": {
   "commands": {

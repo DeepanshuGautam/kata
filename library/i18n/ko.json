@@ -347,7 +347,20 @@
   "Google Drive is connected, but claude.ai does not let this page use {tools}.": "Google Drive는 연결되어 있지만, claude.ai가 이 페이지에 {tools} 사용을 허용하지 않습니다.",
   "Google Drive · tools turned off": "Google Drive · 도구 꺼짐",
   "Read only here: turn on {tools} for Google Drive in claude.ai, Settings, Connectors, to edit.": "여기서는 읽기 전용: 편집하려면 claude.ai의 Settings, Connectors에서 Google Drive의 {tools}를 켜세요.",
-  "Store unavailable in this view. Showing nothing to edit.": "이 화면에서는 저장소를 쓸 수 없습니다. 편집할 것이 없습니다."
+  "Store unavailable in this view. Showing nothing to edit.": "이 화면에서는 저장소를 쓸 수 없습니다. 편집할 것이 없습니다.",
+  "Kata red": "Kata 레드",
+  "Indigo": "인디고",
+  "Saffron": "사프란",
+  "Vermilion": "주홍",
+  "Leaf": "잎새",
+  "Only people with edit access to this page change its colour.": "이 페이지의 편집 권한이 있는 사람만 색을 바꿀 수 있습니다.",
+  "Choose a colour.": "색을 고르세요.",
+  "Accent colour saved": "강조 색을 저장했습니다",
+  "Back to Kata red": "Kata 레드로 되돌리기",
+  "Appearance": "모양",
+  "The accent colour of this page: buttons, links and highlights. Everyone who opens the page sees the same colour; the page keeps it readable in light and dark.": "이 페이지의 강조 색입니다(버튼, 링크, 강조 표시). 페이지를 여는 모든 사람이 같은 색을 보며, 밝은 모드와 어두운 모드 모두에서 읽기 쉽게 유지됩니다.",
+  "Custom": "사용자 지정",
+  "Use this colour": "이 색 사용"
  },
  "examples": {
   "commands": {
