@@ -138,8 +138,6 @@
   "Adds new commands and modes and replaces ones with the same id. Anything not in the paste is left as it is.": "يضيف أوامر وأوضاعًا جديدة ويستبدل ما له المعرّف نفسه. ما ليس في النص الملصق يبقى كما هو.",
   "Import": "استيراد",
   "Language": "اللغة",
-  "Live · you can edit": "مباشر · يمكنك التعديل",
-  "Live · read only": "مباشر · للقراءة فقط",
   "None yet.": "لا يوجد بعد.",
   "Loading…": "جارٍ التحميل…",
   "Your commands and modes could not be read from Google Drive": "تعذّرت قراءة أوامرك وأوضاعك من Google Drive",
@@ -408,7 +406,9 @@
   "Export and import": "التصدير والاستيراد",
   "Website": "الموقع",
   "Other apps by the same developer": "تطبيقات أخرى من المطوّر نفسه",
-  "command's gate ({gate})": "بوابة الأمر ({gate})"
+  "command's gate ({gate})": "بوابة الأمر ({gate})",
+  "Connected, you can edit": "متصل، يمكنك التعديل",
+  "Connected, read only": "متصل، للقراءة فقط"
  },
  "examples": {
   "commands": {

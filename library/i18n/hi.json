@@ -98,8 +98,6 @@
   "Adds new commands and modes and replaces ones with the same id. Anything not in the paste is left as it is.": "नई कमांड और मोड जोड़ता है और समान id वालों को बदल देता है। जो पेस्ट में नहीं है, वह वैसा ही रहता है।",
   "Import": "इम्पोर्ट करें",
   "Language": "भाषा",
-  "Live · you can edit": "लाइव · आप संपादित कर सकते हैं",
-  "Live · read only": "लाइव · केवल पढ़ने के लिए",
   "None yet.": "अभी कोई नहीं।",
   "Loading…": "लोड हो रहा है…",
   "Your commands and modes could not be read from Google Drive": "आपकी कमांड और मोड Google Drive से पढ़े नहीं जा सके",
@@ -368,7 +366,9 @@
   "Export and import": "निर्यात और आयात",
   "Website": "वेबसाइट",
   "Other apps by the same developer": "इसी डेवलपर के दूसरे ऐप",
-  "command's gate ({gate})": "कमांड का गेट ({gate})"
+  "command's gate ({gate})": "कमांड का गेट ({gate})",
+  "Connected, you can edit": "जुड़ा हुआ, आप संपादित कर सकते हैं",
+  "Connected, read only": "जुड़ा हुआ, केवल पढ़ने के लिए"
  },
  "examples": {
   "commands": {
