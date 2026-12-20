@@ -49,7 +49,7 @@ const b = await chromium.launch()
 let failed = 0
 const ok = (c, m) => { if (!c) failed++; console.log(c ? 'ok  ' : 'FAIL', m) }
 async function open(opts) {
-  const p = await b.newPage({ viewport: { width: 1280, height: 1000 } })
+  const p = await b.newPage({ viewport: { width: 1280, height: 1000 }, locale: 'en-US' })
   const errors = []; p.on('pageerror', e => errors.push(String(e)))
   // A secure origin, as a claude.ai artifact has: crypto.subtle exists only there.
   const html = `<!doctype html><html><head><meta charset="utf-8"></head><body>${stub(opts)}${page0}</body></html>`
@@ -176,7 +176,7 @@ function stub2({ settings, pageEditor = true, settingsFail = false, failFirst = 
 })();</script>`
 }
 async function open2(opts) {
-  const p = await b.newPage({ viewport: { width: 1280, height: 1000 } })
+  const p = await b.newPage({ viewport: { width: 1280, height: 1000 }, locale: 'en-US' })
   const errors = []; p.on('pageerror', e => errors.push(String(e)))
   const html = `<!doctype html><html><head><meta charset="utf-8"></head><body>${stub2(opts)}${page0}</body></html>`
   await p.route('https://kata.test/', r => r.fulfill({ status: 200, contentType: 'text/html', body: html }))

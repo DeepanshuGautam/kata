@@ -226,7 +226,7 @@ With any flag, Kata prints the plan before the first step. Skipped steps show as
 
 ## The Kata Library page
 
-Your commands and modes live on a private claude.ai page that every Claude Code session with the plugin reads. The page can also keep the library in a Google Drive folder: it then reads and writes it with each viewer's own Google Drive connector (claude.ai asks once), saves every edit as a new snapshot merged with anyone who saved meanwhile, shows a clash side by side, and lets only people who can add files to the folder edit.
+Your commands and modes live on a private claude.ai page that every Claude Code session with the plugin reads. The page speaks ten languages (English, Hindi, Spanish, French, German, Portuguese, Japanese, Korean, Chinese and Arabic), and its Steps library offers its examples in each; what you write stays as you write it. The page can also keep the library in a Google Drive folder: it then reads and writes it with each viewer's own Google Drive connector (claude.ai asks once), saves every edit as a new snapshot merged with anyone who saved meanwhile, shows a clash side by side, and lets only people who can add files to the folder edit.
 
 **The `pr` mode and its eight steps, each with its gate**
 

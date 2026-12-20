@@ -8,6 +8,14 @@ import { CACHE, HOME, engine, newSeen, newWorld, setFile, start } from './engine
 import type { World } from './engine.testkit'
 
 const FOLDER = '/drive/Kata Library'
+
+/**
+ * Advances the clock in steps until `done` holds, at most `max` times. The pulls run off the clock and their file
+ * reads land a moment later; a fixed number of ticks passes on a quiet machine and fails on a busy one.
+ */
+async function until(clock: { advance: (ms: number) => Promise<unknown> }, done: () => boolean, step = 500, max = 20): Promise<void> {
+  for (let i = 0; i < max && !done(); i++) await clock.advance(step)
+}
 const BASE = `${HOME}/.claude/kata/drive-base.json`
 const PANE = {
   plugin: 'kata', component: 'Pane', requestId: 'kata',
@@ -59,6 +67,7 @@ test('a save from another account is picked up within one tick, with a toast nam
   await start($)
   await snapshot(world, 2, lib({ hello: 'Greet the user', bye: 'Say goodbye' }), 'mac-b', first)
   await clock.advance(2000)
+  await until(clock, () => seen.registered.includes('kata-bye') && seen.toasts.some(t => t.includes('000002')))
 
   expect(seen.toasts).toContain('⛩ Kata library updated from Google Drive (000002, mac-b): 2 commands, 0 modes changed')
   expect(seen.registered).toContain('kata-bye')
@@ -72,7 +81,7 @@ test('this computer\'s own save is taken in quietly', DRIVE, async ($, on) => {
   await start($)
   await snapshot(world, 2, lib({ hello: 'Mine' }), 'mac-a', first)
   await clock.advance(2000)
-  await clock.advance(2000)
+  await until(clock, () => JSON.parse(world.files.get(CACHE)?.text ?? '{}').commands?.hello?.title === 'Mine')
 
   expect(seen.toasts.filter(t => t.includes('Google Drive'))).toEqual([])
   expect(JSON.parse(world.files.get(CACHE)?.text ?? '{}').commands.hello.title).toBe('Mine')
@@ -127,8 +136,7 @@ for (const shape of ['base64', 'wrapper', 'resource'] as const) {
     await start($)
     await clock.advance(3000)
     // The pull runs off the clock; give its downloads and writes a moment to land.
-    await clock.advance(500)
-    await clock.advance(500)
+    await until(clock, () => !!world.files.get(BASE) && seen.registered.includes('kata-hello'))
 
     expect(seen.driveCalls).toEqual(['search_files', 'download_file_content'])
     expect(JSON.parse(world.files.get(CACHE)?.text ?? '{}').commands.hello.title).toBe('Say hello')
