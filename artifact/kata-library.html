@@ -495,7 +495,15 @@ body {
   button.danger:hover { color: var(--color-on-danger); background: var(--danger); border-color: var(--danger); }
   a:not(.button):not(.site):hover { color: color-mix(in srgb, var(--accent) 75%, var(--fg)); text-decoration-thickness: 2px; }
   .maker .site:hover strong, .examples .ex:hover .t { color: var(--accent); }
-  select.lang:hover { color: var(--accent); }
+  /* The language menu: the chevron is drawn in the text's colour, so the whole pill, arrow included, changes on hover. */
+  .select-wrap { position: relative; display: inline-flex; align-items: center; border-radius: var(--radius-full); color: var(--muted); transition: background-color var(--motion-duration-fast), color var(--motion-duration-fast); }
+  .select-wrap::after { content: ""; position: absolute; inset-inline-end: 0.75rem; top: 50%; inline-size: 0.625rem; block-size: 0.4rem; translate: 0 -50%; background-color: currentColor; -webkit-mask: var(--chevron) no-repeat center / contain; mask: var(--chevron) no-repeat center / contain; pointer-events: none; }
+  .select-wrap select.lang { color: inherit; background-image: none; padding-inline: 0.95rem 1.75rem; background-color: transparent; field-sizing: content; max-width: none; }
+  .select-wrap select.lang:hover { color: inherit; background-color: transparent; }
+  .select-wrap:hover { background: var(--wash); color: var(--accent); }
+  .about .select-wrap { color: var(--fg); }
+  .about .select-wrap select.lang { border: 1px solid var(--line); min-inline-size: 14rem; }
+  .about .select-wrap:hover select.lang { border-color: var(--accent); }
   @media (prefers-reduced-motion: reduce) { .examples .ex, .maker .site { transition: none; } .maker .site:hover { translate: none; } }
 }
 </style>
@@ -516,7 +524,7 @@ body {
     <button id="btn-examples" class="plain">Library</button>
     <button id="btn-about" class="plain">About</button>
     <button id="btn-settings" class="plain">Settings</button>
-    <select id="lang" class="lang" aria-label="Language"></select>
+    <span class="select-wrap"><select id="lang" class="lang" aria-label="Language"></select></span>
   </div>
 </header>
 
@@ -1521,7 +1529,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
         
         <h2>${esc(t('Settings'))}</h2>
         <h3>${esc(t('Language of this page'))}</h3>
-        <div class="field"><select id="f-lang" class="lang" aria-label="${esc(t('Language of this page'))}">${Object.entries(LANGS).map(([code, name]) => `<option value="${code}" ${code === LANG ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select>
+        <div class="field"><span class="select-wrap"><select id="f-lang" class="lang" aria-label="${esc(t('Language of this page'))}">${Object.entries(LANGS).map(([code, name]) => `<option value="${code}" ${code === LANG ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select></span>
           <span class="hint">${esc(t('Only this page changes. Your own commands and modes stay exactly as you write them; the Library offers its examples in this language.'))}</span></div>
         <h3>${esc(t('Where your commands and modes are stored'))}</h3>
         <p>${drive ? `${t('In <strong>Google Drive</strong>, in the folder {folder}. Everyone who can open that folder with Claude uses the same commands and modes.', { folder: `<span data-folder-path>${state.folderPaths && state.folderPaths[st.folderId] ? `<strong>${esc(pathText(state.folderPaths[st.folderId]))}</strong>` : `<code>${esc(st.folder || st.folderId)}</code>`}</span>` })} <a href="${esc(folderLink(safeId(st.folderId) || ''))}" target="_blank" rel="noopener">${esc(t('Open in Google Drive'))}</a>` : t('In <strong>Claude</strong>, inside this Kata Library page. Every Claude Code session connected to this page uses them.')}</p>
