@@ -20,6 +20,7 @@ The design and task list are in the Obsidian vault GautamSystems: area **Kata**,
 
 ## Rules
 
+- Development never touches production. Every change to the Kata Library page is published to **Kata Dev** first, a separate page on the owner's claude.ai with its own library (its link is in the owner's notes, not in this public repo), and checked there. Never publish to the production Kata Library page, change the installed plugin or its settings, or release, unless the owner says so for that change. Try terminal changes with `claude --plugin-dir ~/development/kata` in a sandbox repository.
 - Load the `plugin-authoring` skill before touching `hooks/register.tsx` or `types/`; the engine API is in the types it lays down, not in memory. `refresh` and any function that receives `$` must be a top-level function declaration.
 - `mise run ci` runs the CI checks locally (validate, library schema, embedded Steps library, tests) and must pass before a merge or a release; the GitHub workflow runs only when started by hand.
 - `claude plugin validate .` must pass before a commit. Type-check with `mise run typecheck` (`scripts/typecheck.mjs`): it checks against the installed Claude Code's declarations, from `.claude-plugin/types/` (written when a session hot-loads the plugin) or the plugin-authoring skill's copy, and says how to get them when there are none. `mise run ci` runs it when declarations are present; `mise run release` requires it.
