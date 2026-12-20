@@ -88,8 +88,6 @@
   "Adds new commands and modes and replaces ones with the same id. Anything not in the paste is left as it is.": "새 명령과 모드를 추가하고 같은 id를 가진 것은 바꿉니다. 붙여 넣지 않은 것은 그대로 둡니다.",
   "Import": "가져오기",
   "Language": "언어",
-  "Live · you can edit": "실시간 · 편집할 수 있음",
-  "Live · read only": "실시간 · 읽기 전용",
   "None yet.": "아직 없습니다.",
   "Loading…": "불러오는 중…",
   "Your commands and modes could not be read from Google Drive": "Google Drive에서 명령과 모드를 읽지 못했습니다",
@@ -358,7 +356,9 @@
   "Export and import": "내보내기와 가져오기",
   "Website": "웹사이트",
   "Other apps by the same developer": "같은 개발자의 다른 앱",
-  "command's gate ({gate})": "명령의 게이트 ({gate})"
+  "command's gate ({gate})": "명령의 게이트 ({gate})",
+  "Connected, you can edit": "연결됨, 편집할 수 있습니다",
+  "Connected, read only": "연결됨, 읽기 전용"
  },
  "examples": {
   "commands": {

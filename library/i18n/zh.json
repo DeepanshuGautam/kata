@@ -88,8 +88,6 @@
   "Adds new commands and modes and replaces ones with the same id. Anything not in the paste is left as it is.": "添加新的命令和模式，并替换 id 相同的项。粘贴内容中没有的项保持不变。",
   "Import": "导入",
   "Language": "语言",
-  "Live · you can edit": "实时 · 你可以编辑",
-  "Live · read only": "实时 · 只读",
   "None yet.": "暂无。",
   "Loading…": "正在加载…",
   "Your commands and modes could not be read from Google Drive": "无法从 Google Drive 读取你的命令和模式",
@@ -358,7 +356,9 @@
   "Export and import": "导出和导入",
   "Website": "网站",
   "Other apps by the same developer": "同一开发者的其他应用",
-  "command's gate ({gate})": "命令的关卡 ({gate})"
+  "command's gate ({gate})": "命令的关卡 ({gate})",
+  "Connected, you can edit": "已连接，你可以编辑",
+  "Connected, read only": "已连接，只读"
  },
  "examples": {
   "commands": {

@@ -98,8 +98,6 @@
   "Adds new commands and modes and replaces ones with the same id. Anything not in the paste is left as it is.": "Fügt neue Befehle und Modi hinzu und ersetzt die mit derselben id. Alles, was nicht eingefügt wurde, bleibt, wie es ist.",
   "Import": "Importieren",
   "Language": "Sprache",
-  "Live · you can edit": "Live · du kannst bearbeiten",
-  "Live · read only": "Live · schreibgeschützt",
   "None yet.": "Noch keine.",
   "Loading…": "Wird geladen …",
   "Your commands and modes could not be read from Google Drive": "Deine Befehle und Modi konnten nicht aus Google Drive gelesen werden",
@@ -368,7 +366,9 @@
   "Export and import": "Exportieren und importieren",
   "Website": "Website",
   "Other apps by the same developer": "Weitere Apps desselben Entwicklers",
-  "command's gate ({gate})": "Gate des Befehls ({gate})"
+  "command's gate ({gate})": "Gate des Befehls ({gate})",
+  "Connected, you can edit": "Verbunden, du kannst bearbeiten",
+  "Connected, read only": "Verbunden, nur lesen"
  },
  "examples": {
   "commands": {

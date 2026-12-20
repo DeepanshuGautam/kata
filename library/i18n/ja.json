@@ -88,8 +88,6 @@
   "Adds new commands and modes and replaces ones with the same id. Anything not in the paste is left as it is.": "新しいコマンドとモードを追加し、同じ id のものを置き換えます。貼り付けに含まれないものはそのまま残ります。",
   "Import": "インポート",
   "Language": "言語",
-  "Live · you can edit": "ライブ · 編集できます",
-  "Live · read only": "ライブ · 閲覧のみ",
   "None yet.": "まだありません。",
   "Loading…": "読み込み中…",
   "Your commands and modes could not be read from Google Drive": "コマンドとモードを Google Drive から読み込めませんでした",
@@ -358,7 +356,9 @@
   "Export and import": "エクスポートとインポート",
   "Website": "ウェブサイト",
   "Other apps by the same developer": "同じ開発者のほかのアプリ",
-  "command's gate ({gate})": "コマンドのゲート ({gate})"
+  "command's gate ({gate})": "コマンドのゲート ({gate})",
+  "Connected, you can edit": "接続済み、編集できます",
+  "Connected, read only": "接続済み、閲覧のみ"
  },
  "examples": {
   "commands": {
