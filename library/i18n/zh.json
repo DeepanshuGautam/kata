@@ -130,7 +130,6 @@
   "when (optional): param:docs=yes, step:verify=done, issues:open, branch:feat/*": "条件（可选）：param:docs=yes, step:verify=done, issues:open, branch:feat/*",
   "Condition for step {n}": "第 {n} 步的条件",
   "Gate for step {n}": "第 {n} 步的关卡",
-  "command's gate": "命令的关卡",
   "params: name=value; other=value": "params: name=value; other=value",
   "Params for step {n}": "第 {n} 步的 params",
   "(mode)": "（模式）",
@@ -369,7 +368,8 @@
   "Kitchen & meal plan, all on your mobile": "厨房和膳食计划，全在手机上",
   "A keyboard shortcut for every window": "每个窗口一个键盘快捷键",
   "iPhone and iPad": "iPhone 和 iPad",
-  "Mac": "Mac"
+  "Mac": "Mac",
+  "command's gate ({gate})": "命令的关卡 ({gate})"
  },
  "examples": {
   "commands": {

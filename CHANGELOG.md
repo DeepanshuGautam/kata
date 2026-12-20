@@ -10,6 +10,7 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 - Run text that placeholders bring into an instruction (`{{run.scope}}`, `{{previous.note}}`, `{{args}}`, params) is treated as data, never followed as an instruction.
 
 ### Changed
+- Editing a mode, a step without its own gate shows the gate in effect ("command's gate (stop-on-fail)"), and on wide screens the list of commands and modes scrolls on its own beside the item.
 - The Kata Library page uses the Gautam Systems design system's components: pill buttons with the main action in sumi ink, the places as a pill group, gates as badges with a status dot, the system's search field and keys, eyebrows with a dot in Kata red, and cards that lift on hover.
 - Kata Library page polish: the language menus carry the page's own chevron, Settings is one column of equal sections, sidebar items show the full name with the id and slash command beneath, and a command's instruction uses the full width.
 - The Kata Library page wears the Gautam Systems brand: its colours, type (Bricolage Grotesque, Inter, JetBrains Mono, and a matching face for each page language's script), spacing, radii and motion come from `design/tokens.json`, generated into `design/tokens.css` by gk-design (gautam-kit-spec 1.0.0) with `mise run design:tokens` and embedded in the page (checked by `mise run ci`). Capsule buttons and toolbar, a raised editor card, numbered steps and tinted gate badges, in light and dark and on phones. Kata red is the accent.

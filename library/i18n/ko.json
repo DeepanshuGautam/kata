@@ -130,7 +130,6 @@
   "when (optional): param:docs=yes, step:verify=done, issues:open, branch:feat/*": "조건(선택): param:docs=yes, step:verify=done, issues:open, branch:feat/*",
   "Condition for step {n}": "{n}단계의 조건",
   "Gate for step {n}": "{n}단계의 게이트",
-  "command's gate": "명령의 게이트",
   "params: name=value; other=value": "params: name=value; other=value",
   "Params for step {n}": "{n}단계의 params",
   "(mode)": "(모드)",
@@ -369,7 +368,8 @@
   "Kitchen & meal plan, all on your mobile": "주방과 식단, 모두 휴대폰에서",
   "A keyboard shortcut for every window": "모든 창에 키보드 단축키를",
   "iPhone and iPad": "iPhone 및 iPad",
-  "Mac": "Mac"
+  "Mac": "Mac",
+  "command's gate ({gate})": "명령의 게이트 ({gate})"
  },
  "examples": {
   "commands": {
