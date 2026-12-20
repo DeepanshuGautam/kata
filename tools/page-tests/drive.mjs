@@ -278,7 +278,7 @@ async function open2(opts) {
 {
   const { p, errors } = await open2({ settings: { kind: 'drive', folder: 'folder1', folderId: 'folder1', updatedAt: 't0' } })
   await p.click('#btn-settings'); await p.fill('#f-label', 'studio-mac'); await p.click('[data-act="settings-label"]')
-  await p.click('[data-kind="command"][data-id="hello"]'); await p.click('[data-act="edit"]')
+  await p.click('#btn-home'); await p.click('[data-kind="command"][data-id="hello"]'); await p.click('[data-act="edit"]')
   await p.fill('#f-title', 'Hi'); await p.click('[data-act="save"]'); await p.waitForTimeout(400)
   const last = await p.evaluate(() => JSON.parse([...window.__drive.files.values()].sort((a, b) => a.title < b.title ? 1 : -1)[0].text))
   ok(last.savedBy === 'studio-mac', `the label reaches the next snapshot: ${last.savedBy}`)
