@@ -17,13 +17,14 @@ description = "Copy the media (docs/media, and the website's copies) into gautam
 run = "node tools/media/export.mjs"
 
 [tasks.ci]
-description = "The CI checks, run locally (GitHub Actions runs them only when started by hand): validate, library schemas, embedded Steps library, the mod's tests, the scripts' tests, and the type-check when Claude Code's declarations are on this machine"
+description = "The CI checks, run locally (GitHub Actions runs them only when started by hand): validate, library schemas, embedded Steps library, every page language complete, the mod's tests, the scripts' tests, and the type-check when Claude Code's declarations are on this machine"
 run = [
   "claude plugin validate . --strict",
   "npx --yes -p ajv-cli@5.0.0 -p ajv-formats@3.0.1 ajv validate --spec=draft2020 -c ajv-formats -s schemas/library.schema.json -d library/default.json",
   "npx --yes -p ajv-cli@5.0.0 -p ajv-formats@3.0.1 ajv validate --spec=draft2020 -c ajv-formats -s schemas/library.schema.json -d library/examples.json",
   "npx --yes -p ajv-cli@5.0.0 -p ajv-formats@3.0.1 ajv validate --spec=draft2020 -c ajv-formats -s schemas/library.schema.json -d schemas/samples/library-v2.json",
   "node scripts/embed-examples.mjs --check",
+  "node scripts/i18n.mjs check --strict",
   "claude plugin test .",
   "npx --yes -p ajv-cli@5.0.0 -p ajv-formats@3.0.1 ajv validate --spec=draft2020 -c ajv-formats -s schemas/drive-snapshot.schema.json -r schemas/library.schema.json -d 'schemas/samples/drive/*.json'",
   "node scripts/drive-snapshot.mjs",

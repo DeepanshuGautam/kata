@@ -11,7 +11,7 @@ const stub = `<script>(() => { const store = ${JSON.stringify({ commands: lib.co
  const db = { collection: (c) => ({ onSnapshot: (cb) => { subs.push([c, cb]); setTimeout(() => cb(snap(c)), 0); return () => {}; } }),
    doc: (path) => { const [c, id] = path.split('/'); return { set: async (d) => { (store[c] ||= {})[id] = JSON.parse(JSON.stringify(d)); notify(); }, update: async (d) => { store[c][id] = { ...store[c][id], ...d }; notify(); }, delete: async () => { delete store[c][id]; notify(); } }; } };
  window.claude = { use: async (n) => n === 'db' ? db : n === 'user' ? { canEdit: async () => true } : null }; })();</script>`
-const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 1000 } })
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 1000 }, locale: 'en-US' })
 const errors = []; p.on('pageerror', e => errors.push(String(e)))
 await p.setContent(`<!doctype html><html><head><meta charset="utf-8"></head><body>${stub}${page0}</body></html>`, { waitUntil: 'networkidle' })
 await p.click('[data-kind="mode"][data-id="release"]')
@@ -64,5 +64,27 @@ await p.click('[data-act="edit"]')
 await p.click('[data-act="delete"]'); await p.click('[data-act="delete"]'); await p.waitForTimeout(100)
 ok(await p.evaluate(() => !('hello' in window.__store.commands)), 'delete removes the command')
 ok(errors.length === 0, `no page errors ${errors.join(' | ')}`)
+// Languages: the page follows the browser, Settings changes it, the Steps library adds its examples in it, and what
+// people wrote themselves is never translated.
+{
+  const lp = await b.newPage({ viewport: { width: 1280, height: 1000 }, locale: 'es-ES' })
+  const lerrors = []; lp.on('pageerror', e => lerrors.push(String(e)))
+  await lp.setContent(`<!doctype html><html><head><meta charset="utf-8"></head><body>${stub}${page0}</body></html>`, { waitUntil: 'networkidle' })
+  ok((await lp.textContent('#btn-examples')) === 'Biblioteca de pasos' && (await lp.evaluate(() => document.documentElement.lang)) === 'es', 'a Spanish browser gets the page in Spanish')
+  ok((await lp.textContent('[data-kind="command"][data-id="verify"]')).includes('Run the checks'), 'a command people wrote keeps its own words')
+  await lp.click('#btn-settings')
+  ok(await lp.$('#f-lang') !== null && (await lp.textContent('#editor')).includes('Dónde se guardan tus comandos y modos'), 'Settings, in Spanish, has the language choice')
+  await lp.selectOption('#f-lang', 'ar'); await lp.waitForTimeout(150)
+  ok((await lp.evaluate(() => document.documentElement.dir)) === 'rtl' && (await lp.textContent('#btn-settings')) === 'الإعدادات', 'Arabic turns the page right to left')
+  await lp.click('#btn-examples'); await lp.waitForTimeout(100)
+  ok((await lp.textContent('#editor')).includes('قراءة الخطة'), 'the Steps library shows its examples in Arabic')
+  await lp.click('[data-act="add-example"][data-kind="command"][data-id="read"]'); await lp.waitForTimeout(200)
+  const added = await lp.evaluate(() => window.__store.commands.read)
+  ok(added && added.title === 'قراءة الخطة' && added.instruction.includes('CLAUDE.md') && added.gate === 'continue' && added.slash === 'kata-read', `an added example arrives in Arabic, its id, gate and slash kept: ${added && added.title}`)
+  await lp.selectOption('#lang', 'en'); await lp.waitForTimeout(150)
+  ok((await lp.evaluate(() => document.documentElement.dir)) === 'ltr' && (await lp.textContent('#btn-examples')) === 'Steps library' && (await lp.textContent('[data-kind="command"][data-id="read"]')).includes('قراءة الخطة'), 'back in English, the added example stays as it was added')
+  ok(lerrors.length === 0, `no page errors in other languages ${lerrors.join(' | ')}`)
+  await lp.close()
+}
 await b.close()
 if (failed) { console.error(`${failed} check(s) failed`); process.exit(1) }

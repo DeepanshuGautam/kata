@@ -1,4 +1,4 @@
-// Embeds library/examples.json (the steps library) and the Google Drive library code (scripts/drive-snapshot-core.mjs
+// Embeds library/examples.json (the steps library), the page's translations (library/i18n) and the Google Drive library code (scripts/drive-snapshot-core.mjs
 // and scripts/drive-store.mjs, as one KataDrive object) into artifact/kata-library.html between their markers, so the
 // published page carries them without reading the repository.
 // Usage: node scripts/embed-examples.mjs          rewrite the page
@@ -34,13 +34,24 @@ if (k < 0 || l < k) {
   process.exit(1)
 }
 next = `${next.slice(0, k + db.length)}${drive}${next.slice(l)}`
+
+// The page's languages: library/i18n/<lang>.json, one object per language (scripts/i18n.mjs checks them).
+const { bundle } = await import('./i18n.mjs')
+const ib = '/*I18N:BEGIN*/', ie = '/*I18N:END*/'
+const m = next.indexOf(ib), n = next.indexOf(ie)
+if (m < 0 || n < m) {
+  console.error('kata-library.html has no I18N markers')
+  process.exit(1)
+}
+const langs = bundle()
+next = `${next.slice(0, m + ib.length)}${JSON.stringify(langs).replace(/</g, '\\u003c')}${next.slice(n)}`
 if (process.argv.includes('--check')) {
   if (next !== html) {
     console.error('artifact/kata-library.html is out of date: run node scripts/embed-examples.mjs')
     process.exit(1)
   }
-  console.log('steps library and Drive code embedded and current')
+  console.log('steps library, Drive code and languages embedded and current')
 } else {
   writeFileSync(page, next)
-  console.log(`embedded ${Object.keys(examples.commands).length} commands and ${Object.keys(examples.modes).length} modes, and the Drive code (${exported.length} names)`)
+  console.log(`embedded ${Object.keys(examples.commands).length} commands and ${Object.keys(examples.modes).length} modes, and the Drive code (${exported.length} names), and ${Object.keys(langs).length} languages`)
 }
