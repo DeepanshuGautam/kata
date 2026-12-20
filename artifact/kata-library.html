@@ -261,8 +261,13 @@ body {
   .status { font-size: var(--typography-caption-font-size); color: var(--muted); font-variant-numeric: tabular-nums; }
   .status.err { color: var(--danger); }
   .side { display: flex; flex-direction: column; align-items: flex-end; gap: var(--spacing-xs); }
-  .conn { margin: 0; padding-inline-end: var(--spacing-s); }
-  @media (max-width: 640px) { .side { align-items: stretch; inline-size: 100%; } .conn { padding-inline: var(--spacing-s) 0; } }
+  header.top .side .conn { margin: 0; }
+  /* Above the places: the connection line, then the language menu, quiet and set apart from the tabs by a globe. */
+  .meta-row { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--spacing-xs) var(--spacing-m); padding-inline-end: var(--spacing-xs); }
+  .lang-menu { padding-inline-start: 0.6rem; }
+  .lang-menu > svg { inline-size: 1rem; block-size: 1rem; flex: none; }
+  .select-wrap.lang-menu select.lang { padding-block: 0.25rem; padding-inline-start: 0.35rem; font-size: var(--typography-caption-font-size); min-height: 2rem; }
+  @media (max-width: 640px) { .side { align-items: stretch; inline-size: 100%; } .meta-row { justify-content: space-between; padding-inline: var(--spacing-xs); } }
   .conn .status { display: inline-flex; align-items: center; gap: var(--spacing-xs); font-size: var(--typography-caption-font-size); }
   .conn .status::before { content: ""; inline-size: 0.5rem; block-size: 0.5rem; border-radius: 50%; flex: none; background: var(--dot-wait); }
   .conn .status[data-state="ok"]::before { background: var(--dot-ok); box-shadow: 0 0 0 0.1875rem color-mix(in srgb, var(--dot-ok) 22%, transparent); }
@@ -538,14 +543,13 @@ body {
     <p>Commands are single instructions Claude follows. Modes are ordered sequences of commands. Every Claude Code session with the Kata plugin reads this library, and each command or mode can have its own slash command.</p>
   </div>
   <div class="side">
-    <p class="conn"><span id="status" class="status" data-state="wait">Connecting…</span></p>
+    <div class="meta-row"><p class="conn"><span id="status" class="status" data-state="wait">Connecting…</span></p><span class="select-wrap lang-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></g></svg><select id="lang" class="lang" aria-label="Language"></select></span></div>
     <div class="toolbar">
     <button id="btn-sync" class="plain" hidden title="Read the newest library from the Google Drive folder">Sync</button>
     <button id="btn-home" class="plain">Home</button>
     <button id="btn-examples" class="plain">Library</button>
     <button id="btn-about" class="plain">About</button>
     <button id="btn-settings" class="plain">Settings</button>
-    <span class="select-wrap"><select id="lang" class="lang" aria-label="Language"></select></span>
   </div>
   </div>
 </header>

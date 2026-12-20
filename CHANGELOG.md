@@ -10,6 +10,7 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 - Run text that placeholders bring into an instruction (`{{run.scope}}`, `{{previous.note}}`, `{{args}}`, params) is treated as data, never followed as an instruction.
 
 ### Changed
+- The language menu leaves the tab bar: it sits beside the connection line above the tabs, with a globe, so the bar holds only Home, Library, About and Settings.
 - The connection status on the Kata Library page leaves the tab bar: it sits above it, top right, as a dot and plain words: green "Connected (Editable)" or "Connected (View only)", amber while connecting, red on a problem.
 - The language list on the Kata Library page opens below its pill, as a raised card of the page's own (above only when there is no room below), where the browser supports customizable selects; others keep their native menu.
 - The language menu on the Kata Library page highlights as one pill on hover, its arrow included, and fits the chosen language, with the arrow close to the word.
