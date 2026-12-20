@@ -10,6 +10,7 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 - Run text that placeholders bring into an instruction (`{{run.scope}}`, `{{previous.note}}`, `{{args}}`, params) is treated as data, never followed as an instruction.
 
 ### Changed
+- Text on the Kata Library page fills the width of its card (About, Settings, the header's intro), with no early line breaks; only input fields keep a readable width.
 - The Kata Library page drops patterns that read as machine-made: no eyebrow labels (small capitals with a dot) above headings, gates as tinted badges with the word and no dot, counts in the text face rather than monospace, and stronger headings (26 to 32px for a view's title, the display face for group headings, Sequence and Params as subheadings). The page's picture loses its eyebrow too.
 - Settings on the Kata Library page: a rule between sections, and each section's main action (Save, Use this colour, Import, Save label, Sync now) filled at full button height.
 - Editing a mode, a step without its own gate shows the gate in effect ("command's gate (stop-on-fail)"), and on wide screens the list of commands and modes scrolls on its own beside the item.
