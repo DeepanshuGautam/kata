@@ -504,6 +504,21 @@ body {
   .about .select-wrap { color: var(--fg); }
   .about .select-wrap select.lang { border: 1px solid var(--line); min-inline-size: 14rem; }
   .about .select-wrap:hover select.lang { border-color: var(--accent); }
+  /* The list opens below the pill (above only when there is no room), as a raised card of the page's own. Browsers
+     without customizable selects keep their native menu. */
+  @supports (appearance: base-select) {
+    select.lang, select.lang::picker(select) { appearance: base-select; }
+    select.lang::picker-icon { display: none; }
+    select.lang::picker(select) {
+      margin-block: 6px; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-m);
+      background: var(--surface); color: var(--fg); box-shadow: var(--lift); min-inline-size: anchor-size(width);
+      position-area: block-end span-inline-start; position-try-fallbacks: flip-block;
+    }
+    select.lang option { padding: 0.45rem 0.75rem; border-radius: var(--radius-s); font-size: var(--typography-label-font-size); color: var(--fg); }
+    select.lang option::checkmark { display: none; }
+    select.lang option:hover, select.lang option:focus-visible { background: var(--wash); color: var(--accent); outline: none; }
+    select.lang option:checked { font-weight: 650; color: var(--accent); }
+  }
   @media (prefers-reduced-motion: reduce) { .examples .ex, .maker .site { transition: none; } .maker .site:hover { translate: none; } }
 }
 </style>
