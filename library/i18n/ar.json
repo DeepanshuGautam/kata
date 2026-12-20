@@ -180,7 +180,6 @@
   "when (optional): param:docs=yes, step:verify=done, issues:open, branch:feat/*": "عندما (اختياري): param:docs=yes, step:verify=done, issues:open, branch:feat/*",
   "Condition for step {n}": "شرط الخطوة {n}",
   "Gate for step {n}": "بوابة الخطوة {n}",
-  "command's gate": "بوابة الأمر",
   "params: name=value; other=value": "params: name=value; other=value",
   "Params for step {n}": "params الخطوة {n}",
   "(mode)": "(وضع)",
@@ -419,7 +418,8 @@
   "Kitchen & meal plan, all on your mobile": "المطبخ وخطة الوجبات، كلها على هاتفك",
   "A keyboard shortcut for every window": "اختصار لوحة مفاتيح لكل نافذة",
   "iPhone and iPad": "iPhone وiPad",
-  "Mac": "Mac"
+  "Mac": "Mac",
+  "command's gate ({gate})": "بوابة الأمر ({gate})"
  },
  "examples": {
   "commands": {

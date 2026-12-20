@@ -25,6 +25,7 @@ ok(text.includes('confirm · step'), 'gate override marked')
 ok(!!(await p.$('[data-copy="/kata release"]')), 'copy button on the mode run line')
 // edit: condition and params on step 4, add the check mode as a step, save
 await p.click('[data-act="edit"]')
+ok((await p.$eval('[data-gate="2"] option[value=""]', o => o.textContent)) === "command's gate (stop-on-fail)", 'a step without its own gate shows the gate in effect')
 await p.fill('[data-when="3"]', 'issues:none')
 await p.fill('[data-params="3"]', 'target=main; bad name=x')
 await p.selectOption('#f-add', 'mode:check'); await p.click('[data-act="addstep"]')

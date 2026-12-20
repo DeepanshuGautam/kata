@@ -130,7 +130,6 @@
   "when (optional): param:docs=yes, step:verify=done, issues:open, branch:feat/*": "条件（任意）：param:docs=yes, step:verify=done, issues:open, branch:feat/*",
   "Condition for step {n}": "ステップ {n} の条件",
   "Gate for step {n}": "ステップ {n} のゲート",
-  "command's gate": "コマンドのゲート",
   "params: name=value; other=value": "params: name=value; other=value",
   "Params for step {n}": "ステップ {n} の params",
   "(mode)": "（モード）",
@@ -369,7 +368,8 @@
   "Kitchen & meal plan, all on your mobile": "台所と献立を、すべてスマホで",
   "A keyboard shortcut for every window": "すべてのウインドウにキーボードショートカットを",
   "iPhone and iPad": "iPhone と iPad",
-  "Mac": "Mac"
+  "Mac": "Mac",
+  "command's gate ({gate})": "コマンドのゲート ({gate})"
  },
  "examples": {
   "commands": {

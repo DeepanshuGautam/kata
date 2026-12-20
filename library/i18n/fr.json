@@ -150,7 +150,6 @@
   "when (optional): param:docs=yes, step:verify=done, issues:open, branch:feat/*": "quand (facultatif) : param:docs=yes, step:verify=done, issues:open, branch:feat/*",
   "Condition for step {n}": "Condition de l’étape {n}",
   "Gate for step {n}": "Porte de l’étape {n}",
-  "command's gate": "porte de la commande",
   "params: name=value; other=value": "params: name=value; other=value",
   "Params for step {n}": "Params de l’étape {n}",
   "(mode)": "(mode)",
@@ -389,7 +388,8 @@
   "Kitchen & meal plan, all on your mobile": "Cuisine et menus, tout sur votre mobile",
   "A keyboard shortcut for every window": "Un raccourci clavier pour chaque fenêtre",
   "iPhone and iPad": "iPhone et iPad",
-  "Mac": "Mac"
+  "Mac": "Mac",
+  "command's gate ({gate})": "porte de la commande ({gate})"
  },
  "examples": {
   "commands": {

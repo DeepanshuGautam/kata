@@ -140,7 +140,6 @@
   "when (optional): param:docs=yes, step:verify=done, issues:open, branch:feat/*": "जब (वैकल्पिक): param:docs=yes, step:verify=done, issues:open, branch:feat/*",
   "Condition for step {n}": "चरण {n} की शर्त",
   "Gate for step {n}": "चरण {n} का गेट",
-  "command's gate": "कमांड का गेट",
   "params: name=value; other=value": "params: name=value; other=value",
   "Params for step {n}": "चरण {n} के params",
   "(mode)": "(मोड)",
@@ -379,7 +378,8 @@
   "Kitchen & meal plan, all on your mobile": "रसोई और भोजन योजना, सब आपके फ़ोन पर",
   "A keyboard shortcut for every window": "हर विंडो के लिए एक कीबोर्ड शॉर्टकट",
   "iPhone and iPad": "iPhone और iPad",
-  "Mac": "Mac"
+  "Mac": "Mac",
+  "command's gate ({gate})": "कमांड का गेट ({gate})"
  },
  "examples": {
   "commands": {
