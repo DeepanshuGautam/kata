@@ -10,6 +10,7 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 - Run text that placeholders bring into an instruction (`{{run.scope}}`, `{{previous.note}}`, `{{args}}`, params) is treated as data, never followed as an instruction.
 
 ### Changed
+- Settings on the Kata Library page: a rule between sections, and each section's main action (Save, Use this colour, Import, Save label, Sync now) filled at full button height.
 - Editing a mode, a step without its own gate shows the gate in effect ("command's gate (stop-on-fail)"), and on wide screens the list of commands and modes scrolls on its own beside the item.
 - The Kata Library page uses the Gautam Systems design system's components: pill buttons with the main action in sumi ink, the places as a pill group, gates as badges with a status dot, the system's search field and keys, eyebrows with a dot in Kata red, and cards that lift on hover.
 - Kata Library page polish: the language menus carry the page's own chevron, Settings is one column of equal sections, sidebar items show the full name with the id and slash command beneath, and a command's instruction uses the full width.

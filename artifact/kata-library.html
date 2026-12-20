@@ -379,6 +379,13 @@ body {
 
   /* Reading views: About, Settings, the Steps library. */
   .about { max-width: none; }
+  /* Settings: each section set apart by a rule, its one main action filled. */
+  .settings h3 { margin-top: var(--spacing-xl); padding-top: var(--spacing-xl); border-top: 1px solid var(--line); }
+  .settings > h2 + h3 { margin-top: var(--spacing-l); padding-top: 0; border-top: 0; }
+  .settings .actions { margin-top: var(--spacing-s); }
+  .settings button.primary, .editor button.primary { min-height: 2.875rem; padding-inline: 1.375rem; font-size: var(--typography-callout-font-size); }
+  .settings details.export > summary { display: block; list-style: none; pointer-events: none; color: var(--muted); margin-bottom: var(--spacing-s); }
+  .settings details.export > summary::-webkit-details-marker { display: none; }
   .about > p, .about > ul, .about .field, .about .actions { max-width: 46rem; }
   .about h2 { font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem); font-weight: 700; letter-spacing: -0.02em; margin: var(--spacing-xxs) 0 var(--spacing-xs); }
   .about h3 { font-family: var(--display); font-size: var(--typography-headline-font-size); font-weight: 650; margin: var(--spacing-xl) 0 var(--spacing-xs); letter-spacing: -0.01em; }
@@ -534,7 +541,7 @@ body {
   <div id="import" hidden>
     <div class="field"><label for="import-json">Import: paste a library exported from this page or from <code>~/.claude/kata/library.json</code></label><textarea id="import-json" rows="6" spellcheck="false" placeholder='{ "version": 2, "commands": { … }, "modes": { … } }'></textarea>
       <span class="hint">Adds new commands and modes and replaces ones with the same id. Anything not in the paste is left as it is.</span></div>
-    <div class="actions"><button data-act="import">Import</button></div>
+    <div class="actions"><button class="primary" data-act="import">Import</button></div>
   </div>
 </details>
 
@@ -1365,7 +1372,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     return `<h3>${esc(t('Appearance'))}</h3>
         <p>${esc(t('The accent colour of this page: buttons, links and highlights. Everyone who opens the page sees the same colour; the page keeps it readable in light and dark.'))}</p>
         <div class="swatches">${swatches}</div>
-        ${state.pageEditor ? `<div class="actions"><label class="custom-accent" for="f-accent">${esc(t('Custom'))} <input type="color" id="f-accent" value="${esc(cur)}"></label><button data-act="accent-custom">${esc(t('Use this colour'))}</button>${state.appearance && state.appearance.accent ? `<button class="plain" data-act="accent-reset">${esc(t('Back to Kata red'))}</button>` : ''}</div>` : `<p class="readonly-note">${esc(t('Only people with edit access to this page change its colour.'))}</p>`}`;
+        ${state.pageEditor ? `<div class="actions"><label class="custom-accent" for="f-accent">${esc(t('Custom'))} <input type="color" id="f-accent" value="${esc(cur)}"></label><button class="primary" data-act="accent-custom">${esc(t('Use this colour'))}</button>${state.appearance && state.appearance.accent ? `<button class="plain" data-act="accent-reset">${esc(t('Back to Kata red'))}</button>` : ''}</div>` : `<p class="readonly-note">${esc(t('Only people with edit access to this page change its colour.'))}</p>`}`;
   }
 
   // ----- choosing a Google Drive folder, and showing where it is -----
@@ -1505,7 +1512,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     const d = state.drive || {};
     const terminal = drive ? `/kata-setup --drive ${st.folder || st.folderId}` : '';
     ed.innerHTML = `
-      <article class="about">
+      <article class="about settings">
         <div class="eyebrow">Kata</div>
         <h2>${esc(t('Settings'))}</h2>
         <h3>${esc(t('Language of this page'))}</h3>
@@ -1533,14 +1540,14 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
 
         <h3>${esc(t('Your saves'))}</h3>
         <p>${esc(t('Snapshots you save to Google Drive from this page carry this label, so others can tell who saved them. Kept in this browser; never an email address.'))}</p>
-        <div class="actions"><input id="f-label" value="${esc(savedByLabel())}" maxlength="60" style="flex:1;min-width:180px;width:auto"><button data-act="settings-label">${esc(t('Save label'))}</button></div>
+        <div class="actions"><input id="f-label" value="${esc(savedByLabel())}" maxlength="60" style="flex:1;min-width:180px;width:auto"><button class="primary" data-act="settings-label">${esc(t('Save label'))}</button></div>
 
         <h3>${esc(t('Who can edit'))}</h3>
         <p>${esc(drive ? (state.canEdit ? t('You can add files to this folder. Everyone who can add files to the folder can change the library; people with edit access to this page choose where it lives.') : t('You cannot add files to this folder. Everyone who can add files to the folder can change the library; people with edit access to this page choose where it lives.')) : (state.canEdit ? t('You can edit this library. People with edit access to this page can change it.') : t('You cannot edit this library. People with edit access to this page can change it.')))}</p>
 
         ${drive ? `<h3>${esc(t('Last synced'))}</h3>
         <p>${esc(d.name ? [t('Snapshot {snapshot}', { snapshot: d.name.slice(13, 19) }), d.savedBy ? t('saved by {who}', { who: snapBy(d) }) : '', d.syncedAt ? t('synced at {time}', { time: hhmm(d.syncedAt) }) : ''].filter(Boolean).join(', ') + '. ' + t('Sync reads the newest whenever you want it; saving always merges onto the newest first.') : t('Not read yet.'))}</p>
-        <div class="actions"><button data-act="drive-sync">${esc(t('Sync now'))}</button></div>` : ''}
+        <div class="actions"><button class="primary" data-act="drive-sync">${esc(t('Sync now'))}</button></div>` : ''}
 
         <h3>${esc(t('Terminals'))}</h3>
         <p>${drive ? esc(t('Connect Claude Code to the folder with this line; terminals connected to this page are told the library moved.')) : t("Connect Claude Code to this page with <code>/kata-setup</code> and this page's link. Terminals that followed a Google Drive folder keep using it until they do.")}</p>
