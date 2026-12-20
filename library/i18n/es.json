@@ -377,8 +377,8 @@
   "Website": "Sitio web",
   "Other apps by the same developer": "Otras apps del mismo desarrollador",
   "command's gate ({gate})": "compuerta del comando ({gate})",
-  "Connected, you can edit": "Conectado, puedes editar",
-  "Connected, read only": "Conectado, solo lectura"
+  "Connected (Editable)": "Conectado (Editable)",
+  "Connected (View only)": "Conectado (Solo lectura)"
  },
  "examples": {
   "commands": {

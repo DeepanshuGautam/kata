@@ -367,8 +367,8 @@
   "Website": "वेबसाइट",
   "Other apps by the same developer": "इसी डेवलपर के दूसरे ऐप",
   "command's gate ({gate})": "कमांड का गेट ({gate})",
-  "Connected, you can edit": "जुड़ा हुआ, आप संपादित कर सकते हैं",
-  "Connected, read only": "जुड़ा हुआ, केवल पढ़ने के लिए"
+  "Connected (Editable)": "जुड़ा हुआ (संपादन योग्य)",
+  "Connected (View only)": "जुड़ा हुआ (केवल देखने के लिए)"
  },
  "examples": {
   "commands": {
