@@ -62,7 +62,7 @@ async function open(opts) {
 // 1. Load, edit, save as a new snapshot
 {
   const { p, errors } = await open({ files: [first] })
-  ok((await p.textContent('#status')).includes('Google Drive · 000001 · mac-b · synced'), `status names the snapshot: ${await p.textContent('#status')}`)
+  ok((await p.textContent('#status')).includes('Google Drive 000001, mac-b, synced'), `status names the snapshot: ${await p.textContent('#status')}`)
   ok(await p.$('[data-kind="mode"][data-id="greet"]') !== null, 'the mode from Drive is listed')
   ok(!(await p.evaluate(() => window.__dbSubscribed)), 'the page database is not subscribed in Drive mode')
   await p.click('[data-kind="command"][data-id="hello"]'); await p.click('[data-act="edit"]')
@@ -107,7 +107,7 @@ async function open(opts) {
   await p.close()
   const r = await open({ files: [first], canAdd: false })
   await r.p.click('[data-kind="command"][data-id="hello"]')
-  ok((await r.p.textContent('#status')).includes('read only') && (await r.p.$('[data-act="edit"]')) === null, 'a folder this viewer cannot add to is read only')
+  ok((await r.p.textContent('#status')).includes('View only') && (await r.p.$('[data-act="edit"]')) === null, 'a folder this viewer cannot add to is read only')
   await r.p.close()
 }
 
@@ -121,8 +121,8 @@ async function open(opts) {
   await p.click('[data-kind="command"][data-id="hello"]'); await p.click('[data-act="edit"]'); await p.fill('#f-title', 'Draft title')
   await p.evaluate(({ t }) => window.__drive.files.set('other', { title: 'kata-library 000002 2026-12-18T10-09-00Z 0099.json', text: t }), { t: snap(2, { ...lib, commands: { ...lib.commands, bye: { title: 'Bye from mac-c', gate: 'continue', instruction: 'Print bye.' } } }, 'mac-c', null).text })
   await p.click('#btn-sync'); await p.waitForTimeout(300)
-  ok((await p.textContent('body')).includes('Synced · snapshot 000002 by mac-c'), 'a sync names the newer snapshot and who saved it')
-  ok((await p.textContent('#status')).includes('000002 · mac-c'), 'the status shows the new snapshot')
+  ok((await p.textContent('body')).includes('Synced snapshot 000002 by mac-c'), 'a sync names the newer snapshot and who saved it')
+  ok((await p.textContent('#status')).includes('000002, mac-c'), 'the status shows the new snapshot')
   ok(await p.inputValue('#f-title') === 'Draft title', 'an edit in progress stays open through a sync')
   ok(await p.$('[data-sync-notice]') === null, 'a sync that did not touch the open item adds no notice')
   await p.click('[data-act="save"]'); await p.waitForTimeout(300)

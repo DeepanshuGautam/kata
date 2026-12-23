@@ -21,7 +21,7 @@ const ok = (c, m) => { if (!c) failed++; console.log(c ? 'ok  ' : 'FAIL', m) }
 ok(text.includes('Runs its steps here: verify'), 'mode step shows the mode it runs')
 ok(text.includes('when param:docs=yes'), 'condition pill')
 ok(text.includes('check=mise run test'), 'step params shown')
-ok(text.includes('confirm · step'), 'gate override marked')
+ok(text.includes('confirm (step)'), 'gate override marked')
 ok(!!(await p.$('[data-copy="/kata release"]')), 'copy button on the mode run line')
 // edit: condition and params on step 4, add the check mode as a step, save
 await p.click('[data-act="edit"]')
