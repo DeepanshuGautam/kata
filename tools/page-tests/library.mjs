@@ -87,6 +87,14 @@ ok(errors.length === 0, `no page errors ${errors.join(' | ')}`)
   await lp.selectOption('#lang', 'en'); await lp.waitForTimeout(150)
   ok((await lp.evaluate(() => document.documentElement.dir)) === 'ltr' && (await lp.textContent('#btn-examples')) === 'Library' && (await lp.textContent('[data-kind="command"][data-id="read"]')).includes('قراءة الخطة'), 'back in English, the added example stays as it was added')
   ok(lerrors.length === 0, `no page errors in other languages ${lerrors.join(' | ')}`)
+  {
+    const pp = await b.newPage({ viewport: { width: 400, height: 800 }, locale: 'en-US' })
+    await pp.setContent(`<!doctype html><html><head><meta charset="utf-8"></head><body>${stub}${page0}</body></html>`, { waitUntil: 'networkidle' })
+    await pp.click('[data-kind="command"][data-id="verify"]'); await pp.waitForTimeout(600)
+    const at = await pp.evaluate(() => ({ top: document.getElementById('editor').getBoundingClientRect().top, y: scrollY, max: document.documentElement.scrollHeight - innerHeight }))
+    ok(at.top < 40 || at.y >= at.max - 2, `on a phone, choosing an item brings it into view (editor top ${Math.round(at.top)}px, scrolled ${Math.round(at.y)} of ${Math.round(at.max)})`)
+    await pp.close()
+  }
   await lp.close()
 }
 await b.close()

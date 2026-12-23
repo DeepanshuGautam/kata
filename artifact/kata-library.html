@@ -364,7 +364,10 @@ body {
   ol.steps .controls button { padding: 0.2rem 0.55rem; font-size: var(--typography-caption-font-size); }
   .addstep { display: flex; gap: var(--spacing-xs); margin-top: var(--spacing-s); flex-wrap: wrap; }
   .addstep select { flex: 1; min-width: 180px; width: auto; }
-  .stepfields { display: grid; grid-template-columns: minmax(0, 2fr) auto minmax(0, 1.4fr); gap: 0.4rem; margin-top: var(--spacing-xs); }
+  /* A step's fields: the condition on its own row (its examples are long), then the gate and the params. */
+  .stepfields { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.4rem; margin-top: var(--spacing-xs); }
+  .stepfields [data-when] { grid-column: 1 / -1; }
+  .stepfields:not(:has(select)) [data-params] { grid-column: 1 / -1; }
   .stepfields input, .stepfields select { font-size: var(--typography-caption-font-size); padding: 0.35rem 0.6rem; }
   @media (max-width: 640px) { .stepfields { grid-template-columns: 1fr; } }
 
@@ -1332,7 +1335,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     const addable = [...state.commands.keys()].sort();
     const addableModes = [...state.modes.keys()].filter(m => m !== id).sort();
     ed.innerHTML = `
-      <header><div><h2>${state.editing ? '' : esc(d.name || id)}</h2></div>${editBar('mode')}</header>
+      <header><div><h2>${esc(d.name || id)}</h2></div>${editBar('mode')}</header>
       ${state.editing ? `${idField('mode', id)}
         <div class="row">
           <div class="field"><label for="f-name">${esc(t('Name'))}</label><input id="f-name" value="${esc(d.name || '')}"></div>
@@ -1352,7 +1355,7 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
     const d = state.editing ? state.draft : doc;
     const usedBy = [...state.modes.entries()].filter(([, m]) => (m.steps || []).map(stepId).includes(id)).map(([mid]) => mid);
     ed.innerHTML = `
-      <header><div><h2>${state.editing ? '' : esc(d.title || id)}</h2></div>${editBar('command')}</header>
+      <header><div><h2>${esc(d.title || id)}</h2></div>${editBar('command')}</header>
       ${state.editing ? `${idField('command', id)}
         <div class="row">
           <div class="field"><label for="f-title">${esc(t('Title'))}</label><input id="f-title" value="${esc(d.title || '')}"></div>
@@ -1930,7 +1933,12 @@ return { NAME, parseName, nextName, newestName, canonical, sameItem, libraryProb
   // ----- events -----
   document.addEventListener('click', (ev) => {
     const b = ev.target.closest('button'); if (!b) return;
-    if (b.dataset.kind && b.dataset.id && b.classList.contains('item')) return select(b.dataset.kind, b.dataset.id);
+    if (b.dataset.kind && b.dataset.id && b.classList.contains('item')) {
+      select(b.dataset.kind, b.dataset.id);
+      // On a phone the item opens below the whole list: bring it into view.
+      if (matchMedia('(max-width: 760px)').matches) $('editor').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      return;
+    }
     if (b.id === 'btn-new-mode') return newItem('mode');
     if (b.id === 'btn-new-cmd') return newItem('command');
     if (b.id === 'btn-home') { if (state.sel && ['examples', 'about', 'settings'].includes(state.sel.kind)) { state.sel = null; render(); } return; }
