@@ -16,7 +16,7 @@ Latest: <a href="https://github.com/DeepanshuGautam/kata/releases/tag/kata--v0.1
 
 <br/><br/>
 
-<a href="https://github.com/DeepanshuGautam/kata/releases"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FDeepanshuGautam%2Fkata%2Fmain%2F.claude-plugin%2Fplugin.json&query=%24.version&label=version&style=flat&color=blue" alt="Version"/></a> <a href="https://docs.claude.com/en/docs/claude-code/plugins"><img src="https://img.shields.io/badge/platform-Claude%20Code-blue.svg?style=flat" alt="Platform: Claude Code"/></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/DeepanshuGautam/kata?style=flat&color=blue" alt="License: MIT"/></a> <a href="PRIVACY.md"><img src="https://img.shields.io/badge/telemetry-none-blue.svg?style=flat" alt="No telemetry"/></a>
+<a href="https://github.com/DeepanshuGautam/kata/releases"><img src="https://img.shields.io/github/v/release/DeepanshuGautam/kata?display_name=release&label=release&style=flat&color=blue" alt="Version"/></a> <a href="https://docs.claude.com/en/docs/claude-code/plugins"><img src="https://img.shields.io/badge/platform-Claude%20Code-blue.svg?style=flat" alt="Platform: Claude Code"/></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/DeepanshuGautam/kata?style=flat&color=blue" alt="License: MIT"/></a> <a href="PRIVACY.md"><img src="https://img.shields.io/badge/telemetry-none-blue.svg?style=flat" alt="No telemetry"/></a>
 
 </div>
 
@@ -355,7 +355,7 @@ claude plugin test .             the mod's tests (hooks/*.test.tsx)
 mise run typecheck               type-check the mod against the installed Claude Code's declarations
 ```
 
-The GitHub workflow runs only when started by hand; run `mise run ci` before a merge or a release. `mise run release X.Y.Z --dry-run` shows what a release would do; without `--dry-run` it bumps the version, dates the CHANGELOG section, tags, pushes and publishes the GitHub release. The design decisions behind Kata, and why, are in [docs/adr](docs/adr/README.md).
+The GitHub workflow runs only when started by hand; run `mise run ci` before a merge or a release. main always carries the next release's version in `plugin.json`. `mise run release --dry-run` shows what a release would do; without `--dry-run` it dates the CHANGELOG section, tags that version, pushes, publishes the GitHub release and then moves main to the next minor version. The design decisions behind Kata, and why, are in [docs/adr](docs/adr/README.md).
 
 ### Updating the pictures
 

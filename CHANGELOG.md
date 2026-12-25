@@ -4,6 +4,9 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+- main always carries the next release's version: `plugin.json` says 0.3.0. `mise run release` takes no version; it releases the one main carries and then moves main to the next minor version. The README badge shows the latest GitHub release.
+
 ## [0.2.0] - 2026-12-25
 
 ### Security
