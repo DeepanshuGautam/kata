@@ -4,6 +4,8 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
 ### Security
 - SECURITY.md works through three threats (a library injecting instructions, a tampered state file, a hook failing open) with their mitigations and what is left, and covers the new surfaces.
 - A command that a project's own library brings, never run before, is shown in full and asked about before its first run.
@@ -123,6 +125,7 @@ First public release.
 - README snapshots of the band and the pane (`docs/images/`).
 - Plugin tests for the guard, band, status line, toasts, notifications, pane, library sync and slash commands; plugin icon; CI workflow.
 
-[Unreleased]: https://github.com/DeepanshuGautam/kata/compare/kata--v0.1.1...HEAD
+[Unreleased]: https://github.com/DeepanshuGautam/kata/compare/kata--v0.2.0...HEAD
+[0.2.0]: https://github.com/DeepanshuGautam/kata/compare/kata--v0.1.1...kata--v0.2.0
 [0.1.1]: https://github.com/DeepanshuGautam/kata/compare/kata--v0.1.0...kata--v0.1.1
 [0.1.0]: https://github.com/DeepanshuGautam/kata/releases/tag/kata--v0.1.0
