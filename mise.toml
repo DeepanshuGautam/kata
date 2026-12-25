@@ -37,7 +37,7 @@ description = "Type-check the mod against the installed Claude Code's declaratio
 run = "node scripts/typecheck.mjs"
 
 [tasks.release]
-description = "Release Kata: mise run release X.Y.Z [--dry-run]. Checks, local CI, version bump, CHANGELOG section, commit, tag, push and the GitHub release"
+description = "Release Kata: mise run release [--dry-run]. Releases the version main carries: checks, local CI, CHANGELOG section, commit, tag, push, the GitHub release, then main moves to the next minor version"
 run = "node scripts/release.mjs"
 
 [tasks."eval:smoke"]
