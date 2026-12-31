@@ -9,8 +9,8 @@ const stub = `<script>(() => { const store = ${JSON.stringify({ commands: lib.co
  const snap = (c) => ({ docs: Object.entries(store[c] || {}).map(([id, d]) => ({ id, exists: true, data: () => d })), metadata: { fromCache: false } });
  const notify = () => subs.forEach(([c, cb]) => cb(snap(c)));
  const db = { collection: (c) => ({ onSnapshot: (cb) => { subs.push([c, cb]); setTimeout(() => cb(snap(c)), 0); return () => {}; } }),
-   doc: (path) => { const [c, id] = path.split('/'); return { set: async (d) => { (store[c] ||= {})[id] = JSON.parse(JSON.stringify(d)); notify(); }, update: async (d) => { store[c][id] = { ...store[c][id], ...d }; notify(); }, delete: async () => { delete store[c][id]; notify(); } }; } };
- window.claude = { use: async (n) => n === 'db' ? db : n === 'user' ? { canEdit: async () => true } : null }; })();</script>`
+   doc: (path) => { const [c, id] = path.split('/'); return { get: async () => ({ exists: !!(store[c] || {})[id], data: () => (store[c] || {})[id] }), set: async (d) => { (store[c] ||= {})[id] = JSON.parse(JSON.stringify(d)); notify(); }, update: async (d) => { store[c][id] = { ...store[c][id], ...d }; notify(); }, delete: async () => { delete store[c][id]; notify(); } }; } };
+ window.claude = { use: async (n) => n === 'db' ? db : n === 'user' ? { canEdit: async () => !window.__viewer } : null }; })();</script>`
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 1000 }, locale: 'en-US' })
 const errors = []; p.on('pageerror', e => errors.push(String(e)))
 await p.setContent(`<!doctype html><html><head><meta charset="utf-8"></head><body>${stub}${page0}</body></html>`, { waitUntil: 'networkidle' })
@@ -96,6 +96,23 @@ ok(errors.length === 0, `no page errors ${errors.join(' | ')}`)
     await pp.close()
   }
   await lp.close()
+}
+// The page records the Kata it comes from in settings/page for editors only, and its Settings show it (ADR 16).
+{
+  const version = JSON.parse(readFileSync(`${root}/.claude-plugin/plugin.json`, 'utf8')).version
+  const vp = await b.newPage({ viewport: { width: 1280, height: 1000 }, locale: 'en-US' })
+  await vp.setContent(`<!doctype html><html><head><meta charset="utf-8"></head><body>${stub}${page0}</body></html>`, { waitUntil: 'networkidle' })
+  await vp.waitForTimeout(150)
+  const rec = await vp.evaluate(() => window.__store.settings && window.__store.settings.page)
+  ok(rec && rec.kata === version && rec.updatedAt, `an editor's visit records settings/page: ${JSON.stringify(rec)}`)
+  await vp.click('#btn-settings')
+  ok((await vp.textContent('[data-page-version]')).includes(`This page comes from Kata ${version}.`), 'Settings show the version the page comes from')
+  await vp.close()
+  const wp = await b.newPage({ viewport: { width: 1280, height: 1000 }, locale: 'en-US' })
+  await wp.setContent(`<!doctype html><html><head><meta charset="utf-8"></head><body><script>window.__viewer = true</script>${stub}${page0}</body></html>`, { waitUntil: 'networkidle' })
+  await wp.waitForTimeout(150)
+  ok(await wp.evaluate(() => !(window.__store.settings && window.__store.settings.page)), 'a viewer who cannot edit writes no settings/page')
+  await wp.close()
 }
 await b.close()
 if (failed) { console.error(`${failed} check(s) failed`); process.exit(1) }

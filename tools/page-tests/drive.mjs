@@ -39,7 +39,7 @@ function stub({ files, canAdd = true, failFirst = null, tools = ['search_files',
   };
   const db = {
     collection: () => ({ onSnapshot: () => { window.__dbSubscribed = true; return () => {}; } }),
-    doc: (path) => ({ get: async () => ({ exists: path === 'settings/storage', data: () => ({ kind: 'drive', folder: 'https://drive.google.com/drive/folders/folder1', folderId: 'folder1' }) }), set: async () => { window.__dbWrite = true; }, delete: async () => {} }),
+    doc: (path) => ({ get: async () => ({ exists: path === 'settings/storage', data: () => ({ kind: 'drive', folder: 'https://drive.google.com/drive/folders/folder1', folderId: 'folder1' }) }), set: async () => { (window.__dbWrites ||= []).push(path); }, delete: async () => { (window.__dbWrites ||= []).push(path); } }),
   };
   window.claude = { use: async (n) => n === 'db' ? db : n === 'mcp' ? mcp : n === 'user' ? { canEdit: async () => true } : n === 'permissions' ? { manage: async () => {} } : null };
 })();</script>`
@@ -71,7 +71,8 @@ async function open(opts) {
   ok(created.length === 1 && created[0].startsWith('kata-library 000002 '), `a save writes snapshot 000002: ${created}`)
   const saved = await p.evaluate(() => JSON.parse([...window.__drive.files.values()].find(f => f.title.startsWith('kata-library 000002')).text))
   ok(saved.library.commands.hello.title === 'Say hello there' && saved.basedOn === 'kata-library 000001 2026-12-18T10-01-00Z 0001.json' && saved.savedBy === 'Kata Library page', 'the snapshot carries the edit, its base and the label')
-  ok(!(await p.evaluate(() => window.__dbWrite)), 'nothing is written to the page database')
+  const dbWrites = await p.evaluate(() => (window.__dbWrites || []).filter(w => w !== 'settings/page'))
+  ok(dbWrites.length === 0, `nothing of the library is written to the page database, only its version: ${dbWrites}`)
   // Someone else saves; this page's next edit merges onto it
   await p.evaluate(({ t }) => { const s = JSON.parse(t); window.__drive.files.set('other', { title: 'kata-library 000003 2026-12-18T10-09-00Z 0099.json', text: t }); }, { t: snap(3, { ...lib, commands: { ...lib.commands, hello: { ...lib.commands.hello, title: 'Say hello there' }, bye: { title: 'Bye bye', gate: 'continue', instruction: 'Print bye.' } } }, 'mac-c', 'x').text })
   await p.click('[data-kind="mode"][data-id="greet"]'); await p.click('[data-act="edit"]')

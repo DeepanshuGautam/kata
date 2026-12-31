@@ -378,7 +378,8 @@
   "Google Drive: not connected": "Google Drive: non connecté",
   "Google Drive: tools turned off": "Google Drive: outils désactivés",
   "Editable": "Modifiable",
-  "View only": "Lecture seule"
+  "View only": "Lecture seule",
+  "This page comes from Kata {version}. When the Kata plugin is newer, <code>/kata-setup --update</code> with this page's link brings the page up to date and keeps its commands and modes.": "Cette page vient de Kata {version}. Quand le plugin Kata est plus récent, <code>/kata-setup --update</code> avec le lien de cette page la met à jour et garde ses commandes et ses modes."
  },
  "examples": {
   "commands": {

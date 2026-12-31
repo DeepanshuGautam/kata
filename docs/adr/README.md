@@ -19,3 +19,4 @@ Each file records one design decision: its context, the decision and what follow
 | 13 | [A library in a Google Drive folder, kept as snapshot files](0013-drive-library.md) | 2026-12-18 |
 | 14 | [The Kata Library page takes its look from brand tokens, not the kit's stylesheet](0014-page-brand-tokens.md) | 2026-12-20 |
 | 15 | [main carries the next release's version](0015-main-carries-the-next-version.md) | 2026-12-25 |
+| 16 | [A Kata Library page carries its version, and is updated in place](0016-page-carries-its-version.md) | 2026-12-31 |

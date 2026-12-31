@@ -1,7 +1,9 @@
 import { expect, test } from 'claude-code/testing'
+import type { Engine } from 'claude-code/testing'
+import type { On } from 'claude-code'
 
 import { CACHE, PR_LIBRARY, ROOT, engine, library, newSeen, newWorld, setFile, start, typed } from './engine.testkit'
-import type { Command, Mode } from './engine.testkit'
+import type { Command, Mode, World } from './engine.testkit'
 
 const REVIEW: Command = { title: 'Full self-review', slash: 'kata-review', gate: 'continue', instruction: 'Review.' }
 const DOCS: Command = { title: 'Write the docs', slash: 'docs', gate: 'confirm', instruction: 'Write them.' }
@@ -153,6 +155,52 @@ test("a page whose library moved to Google Drive is not pulled, and kata:config 
   const config = composed.sections.find(s => s.id === 'kata:config')?.text ?? ''
   expect(config).toContain('now lives in the Google Drive folder 1Moved')
   expect(config).toContain('/kata-setup --drive 1Moved')
+})
+
+const COMPOSE = { model: 'm', promptModel: 'm', surfaces: ['terminal'], tools: [], outputStyle: null, traits: [] } as const
+
+/** kata:config after the mod pulled a page whose settings collection holds `settings` (or failed to answer). */
+async function configAfterPull($: Engine, on: On, world: World) {
+  const clock = engine(on, world, newSeen())
+  on('prompt.compose', () => ({ sections: [] }))
+  await start($)
+  await clock.advance(3000)
+  await clock.advance(2000)
+  const composed = await $.prompt.compose(COMPOSE)
+  return composed.sections.find(s => s.id === 'kata:config')?.text ?? ''
+}
+
+test('a page that records no Kata version is called out of date, with /kata-setup --update', { options: { source: 'artifact', artifactUrl: URL } }, async ($, on) => {
+  const config = await configAfterPull($, on, newWorld({ artifact: { decision: 'allow', commands: { docs: DOCS }, modes: {} } }))
+  expect(config).toContain('comes from a Kata older than 0.2.1')
+  expect(config).toContain('this plugin is Kata 0.2.1')
+  expect(config).toContain('/kata-setup --update')
+})
+
+test('a page older than the plugin is called out of date', { options: { source: 'artifact', artifactUrl: URL } }, async ($, on) => {
+  const older = await configAfterPull($, on, newWorld({ pluginVersion: '0.3.0', artifact: { decision: 'allow', commands: { docs: DOCS }, modes: {}, settings: { page: { kata: '0.2.1' } } } }))
+  expect(older).toContain('comes from Kata 0.2.1; this plugin is Kata 0.3.0')
+})
+
+test('a page as new as the plugin gets no note', { options: { source: 'artifact', artifactUrl: URL } }, async ($, on) => {
+  const same = await configAfterPull($, on, newWorld({ artifact: { decision: 'allow', commands: { docs: DOCS }, modes: {}, settings: { page: { kata: '0.2.1' } } } }))
+  expect(same).not.toContain('/kata-setup --update')
+})
+
+test('a page newer than the plugin (a development copy) gets no note', { options: { source: 'artifact', artifactUrl: URL } }, async ($, on) => {
+  const newer = await configAfterPull($, on, newWorld({ artifact: { decision: 'allow', commands: { docs: DOCS }, modes: {}, settings: { page: { kata: '0.3.0' } } } }))
+  expect(newer).not.toContain('/kata-setup --update')
+})
+
+test('a page the mod could not read gets no version note', { options: { source: 'artifact', artifactUrl: URL } }, async ($, on) => {
+  const config = await configAfterPull($, on, newWorld({ artifact: { decision: 'ask', commands: { docs: DOCS }, modes: {} } }))
+  expect(config).not.toContain('/kata-setup --update')
+})
+
+test('a page whose library moved to Google Drive is still called out of date when it is', { options: { source: 'artifact', artifactUrl: URL } }, async ($, on) => {
+  const config = await configAfterPull($, on, newWorld({ artifact: { decision: 'allow', commands: {}, modes: {}, settings: { storage: { kind: 'drive', folderId: '1Moved' } } } }))
+  expect(config).toContain('/kata-setup --drive 1Moved')
+  expect(config).toContain('comes from a Kata older than 0.2.1')
 })
 
 test('with the artifact configured and readable, the mod pulls it into the cache and registers its commands', { options: { source: 'artifact', artifactUrl: URL } }, async ($, on) => {

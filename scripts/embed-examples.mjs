@@ -1,4 +1,4 @@
-// Embeds library/examples.json (the steps library), the page's translations (library/i18n), the brand tokens
+// Embeds the plugin's version (.claude-plugin/plugin.json), library/examples.json (the steps library), the page's translations (library/i18n), the brand tokens
 // (design/tokens.css, generated from design/tokens.json by `mise run design:tokens`) and the Google Drive library code (scripts/drive-snapshot-core.mjs
 // and scripts/drive-store.mjs, as one KataDrive object) into artifact/kata-library.html between their markers, so the
 // published page carries them without reading the repository.
@@ -55,13 +55,22 @@ if (o < 0 || q < o) {
   process.exit(1)
 }
 next = `${next.slice(0, o + tb.length)}\n${tokens.replace(/<\/style/gi, '<\\/style')}\n${next.slice(q)}`
+// The Kata version the page comes from: plugin.json's, which the page records in settings/page (ADR 16).
+const version = JSON.parse(readFileSync(new URL('.claude-plugin/plugin.json', root), 'utf8')).version
+const vb = '/*VERSION:BEGIN*/', ve = '/*VERSION:END*/'
+const r = next.indexOf(vb), u = next.indexOf(ve)
+if (r < 0 || u < r) {
+  console.error('kata-library.html has no VERSION markers')
+  process.exit(1)
+}
+next = `${next.slice(0, r + vb.length)}${JSON.stringify(version)}${next.slice(u)}`
 if (process.argv.includes('--check')) {
   if (next !== html) {
     console.error('artifact/kata-library.html is out of date: run node scripts/embed-examples.mjs')
     process.exit(1)
   }
-  console.log('steps library, Drive code, languages and brand tokens embedded and current')
+  console.log('version, steps library, Drive code, languages and brand tokens embedded and current')
 } else {
   writeFileSync(page, next)
-  console.log(`embedded ${Object.keys(examples.commands).length} commands and ${Object.keys(examples.modes).length} modes, and the Drive code (${exported.length} names), and ${Object.keys(langs).length} languages, and the brand tokens`)
+  console.log(`embedded Kata ${version}, ${Object.keys(examples.commands).length} commands and ${Object.keys(examples.modes).length} modes, and the Drive code (${exported.length} names), and ${Object.keys(langs).length} languages, and the brand tokens`)
 }

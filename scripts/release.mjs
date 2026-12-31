@@ -18,6 +18,7 @@ const sh = (cmd, ...rest) => execFileSync(cmd, rest, { cwd: ROOT, encoding: 'utf
 const fail = (msg) => { console.error(`release: ${msg}`); process.exit(1) }
 
 const MANIFEST = join(ROOT, '.claude-plugin', 'plugin.json')
+const PAGE = join(ROOT, 'artifact', 'kata-library.html')
 const CHANGELOG = join(ROOT, 'CHANGELOG.md')
 const REPO = 'https://github.com/DeepanshuGautam/kata'
 
@@ -62,7 +63,7 @@ console.log('  1. mise run typecheck (required) and mise run ci')
 console.log(`  2. CHANGELOG section [${version}] - ${date} and its compare link`)
 console.log(`  3. commit "chore(release): kata ${version}", tag ${tag} (claude plugin tag), push main and the tag`)
 console.log(`  4. GitHub release "Kata ${version}" with the section as notes`)
-console.log(`  5. plugin.json version ${nextVersion}, commit "chore(release): start kata ${nextVersion}", push main`)
+console.log(`  5. plugin.json version ${nextVersion} (and the page's, embedded), commit "chore(release): start kata ${nextVersion}", push main`)
 if (dryRun) {
   console.log('Dry run: nothing was run or written. Run it without --dry-run to release.')
   process.exit(0)
@@ -83,7 +84,8 @@ const notesFile = join(notesDir, 'notes.md')
 writeFileSync(notesFile, `${notes}\n`)
 try { step('gh', 'release', 'create', tag, '--title', `Kata ${version}`, '--notes-file', notesFile) } finally { rmSync(notesDir, { recursive: true, force: true }) }
 writeFileSync(MANIFEST, manifestText)
-step('git', 'add', MANIFEST)
+step('node', 'scripts/embed-examples.mjs') // the page carries plugin.json's version (ADR 16)
+step('git', 'add', MANIFEST, PAGE)
 step('git', 'commit', '--quiet', '-m', `chore(release): start kata ${nextVersion}`)
 step('git', 'push', '--quiet', 'origin', 'main')
 console.log(`Released ${tag}: ${REPO}/releases/tag/${tag}; main carries ${nextVersion}`)

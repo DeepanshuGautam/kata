@@ -5,6 +5,7 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
+- Updating a Kata Library page without losing its library: `/kata-setup --update` backs up the commands, modes and settings, publishes the plugin's page to the same link with every capability, records its version and checks every command and mode is still there, writing back only what is missing. A page records the Kata it comes from in `settings/page` (ADR 16); `/kata` and `/kata doctor` say when the page is older than the plugin, and the page's Settings show its version. The README says how to update the plugin and the page.
 - `plugin.json` names the Kata torii as the plugin's `icon` (`.claude-plugin/icon.png`), for Anthropic's plugin directory listing, which reads it when a plugin is submitted. Claude Code ignores the field when it loads a plugin, so the terminal shows no icon.
 
 ### Changed

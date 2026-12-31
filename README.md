@@ -70,6 +70,22 @@ claude plugin install kata --marketplace DeepanshuGautam/kata
 
 Customize → Plugins → Add → **Add marketplace** → `DeepanshuGautam/kata`, then add **Kata**. It syncs into every Claude Code session signed in with the same account.
 
+### Updating Kata
+
+Update the plugin from a shell, then restart Claude Code:
+
+```bash
+claude plugin update kata@kata-dojo
+```
+
+Your Kata Library page is a page you published once, so updating the plugin leaves it as it was. When the page is older than the plugin, `/kata` and `/kata doctor` say so; bring it up to date with:
+
+```
+/kata-setup --update
+```
+
+It backs up your commands and modes to `~/.claude/kata/backups/`, publishes the new page to the same link, and checks every command and mode is still there. Your library lives in the page's database, apart from the page itself, so it stays; the page's Settings then show its version. You need edit access to the page.
+
 ### From source
 
 ```bash

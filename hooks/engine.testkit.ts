@@ -34,6 +34,8 @@ export type World = {
   kataName: string
   /** Whether a command named `kata` already exists (the skill itself, un-namespaced). */
   hasPlainKata: boolean
+  /** The version in the plugin's own manifest, `.claude-plugin/plugin.json`. */
+  pluginVersion: string
   artifact?: { commands: Record<string, unknown>; modes: Record<string, unknown>; settings?: Record<string, unknown>; decision: 'allow' | 'ask' | 'deny' }
   /** A Google Drive folder behind the connector: file name -> id and text; how the download answers. */
   drive?: { files: Record<string, { id: string; text: string }>; decision: 'allow' | 'ask' | 'deny'; shape: 'base64' | 'wrapper' | 'resource' }
@@ -57,6 +59,7 @@ export const newWorld = (over: Partial<World> = {}): World => ({
   branch: 'feat/logging',
   kataName: 'kata',
   hasPlainKata: true,
+  pluginVersion: '0.2.1',
   ...over,
 })
 
@@ -97,7 +100,10 @@ export function engine(on: On, world: World, seen: Seen, env: Record<string, str
     seen.opened.push(e.id)
     return { value: { isPlaced: true } }
   })
-  const bundled = (path: string) => (path.endsWith('/library/default.json') && !world.files.has(path) ? { text: BUNDLED, mtimeMs: 1 } : undefined)
+  const bundled = (path: string) => world.files.has(path) ? undefined
+    : path.endsWith('/library/default.json') ? { text: BUNDLED, mtimeMs: 1 }
+    : path.endsWith('/.claude-plugin/plugin.json') ? { text: JSON.stringify({ name: 'kata', version: world.pluginVersion }), mtimeMs: 1 }
+    : undefined
   on('fs.stat', (_, e) => {
     const f = world.files.get(e.path) ?? bundled(e.path)
     // A folder is any path some file lives under.

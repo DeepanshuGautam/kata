@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
+import { compareVersions } from './drive-snapshot-core.mjs'
 import { canonical, checkFolder, folderId, libraryHash, makeSnapshot, merge, newestName, newestValid, nextName, parseName, prunable } from './drive-snapshot.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -128,4 +129,12 @@ test('the command line writes, reads, merges and prunes a local folder', () => {
 
 test('the sample snapshots form a valid chain with matching hashes', () => {
   assert.deepEqual(checkFolder(SAMPLES), [])
+})
+
+test('compareVersions orders X.Y.Z versions and refuses anything else', () => {
+  assert.ok(compareVersions('0.2.0', '0.2.1') < 0)
+  assert.ok(compareVersions('0.10.0', '0.9.9') > 0)
+  assert.equal(compareVersions('0.2.1', '0.2.1'), 0)
+  assert.equal(compareVersions('0.2', '0.2.1'), null)
+  assert.equal(compareVersions(undefined, '0.2.1'), null)
 })

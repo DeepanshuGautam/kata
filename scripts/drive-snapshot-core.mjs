@@ -164,3 +164,15 @@ export function countChanges(before, after) {
   }
   return { commands: count('commands', false), modes: count('modes', true) }
 }
+
+/**
+ * Compares two Kata versions (X.Y.Z): below 0 when `a` is older than `b`, 0 when equal, above 0 when newer;
+ * null when either is not X.Y.Z. The mod uses it to tell a Kata Library page older than the plugin (ADR 16).
+ */
+export function compareVersions(a, b) {
+  const parse = (v) => /^\d+\.\d+\.\d+$/.test(String(v)) ? String(v).split('.').map(Number) : null
+  const x = parse(a), y = parse(b)
+  if (!x || !y) return null
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i]
+  return 0
+}
