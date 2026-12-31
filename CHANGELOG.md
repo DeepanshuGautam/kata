@@ -4,6 +4,9 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+- `plugin.json` names the Kata torii as the plugin's `icon` (`.claude-plugin/icon.png`), for Anthropic's plugin directory listing, which reads it when a plugin is submitted. Claude Code ignores the field when it loads a plugin, so the terminal shows no icon.
+
 ### Changed
 - main always carries the next release's version, set in `plugin.json`. `mise run release` takes no version; it releases the one main carries and then moves main to the next minor version. The README badge shows the latest GitHub release.
 
