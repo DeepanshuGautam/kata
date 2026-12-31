@@ -358,7 +358,8 @@
   "Google Drive: not connected": "Google Drive: 未连接",
   "Google Drive: tools turned off": "Google Drive: 工具已关闭",
   "Editable": "可编辑",
-  "View only": "仅查看"
+  "View only": "仅查看",
+  "This page comes from Kata {version}. When the Kata plugin is newer, <code>/kata-setup --update</code> with this page's link brings the page up to date and keeps its commands and modes.": "此页面来自 Kata {version}。当 Kata 插件更新时，用此页面的链接运行 <code>/kata-setup --update</code>，即可更新页面，命令和模式保持不变。"
  },
  "examples": {
   "commands": {

@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import { canonical, countChanges, parseName, snapshotShapeProblems } from '../scripts/drive-snapshot-core.mjs'
+import { canonical, compareVersions, countChanges, parseName, snapshotShapeProblems } from '../scripts/drive-snapshot-core.mjs'
 import type { Snapshot } from '../scripts/drive-snapshot-core.mjs'
 
 import type { KataIssue, KataLibraryInfo, KataParkedRun, KataProgress, KataSeverity, KataState, KataStep, KataStepStatus, KataVerdict } from '../types'
@@ -379,6 +379,11 @@ async function pullArtifact($: EngineInterface, url: string): Promise<'pulled' |
   if (!verdict || verdict.decision !== 'allow') return 'reading the artifact would ask for permission'
   // A page whose library moved to a Google Drive folder keeps old collections behind: never run those.
   const settings = await $.tool.call({ tool: 'ArtifactData', ...input('settings') } as never).then(r => documentsOf(r), () => undefined)
+  // The Kata version the page comes from (ADR 16); a page from before 0.2.1 records none.
+  if (settings) {
+    const kata = (settings.page as { kata?: unknown } | undefined)?.kata
+    pageKata = typeof kata === 'string' ? kata : 'none'
+  }
   const storage = settings?.storage as { kind?: unknown; folder?: unknown; folderId?: unknown } | undefined
   if (storage?.kind === 'drive') {
     pageMovedTo = String(storage.folderId ?? storage.folder ?? '')
@@ -414,6 +419,26 @@ async function pullArtifact($: EngineInterface, url: string): Promise<'pulled' |
 let syncedAt: string | undefined
 /** The Drive folder a connected Kata Library page says its library moved to, when it says so. */
 let pageMovedTo = ''
+/** The Kata version the connected page records in settings/page: '' until read, 'none' when it records none. */
+let pageKata = ''
+let pluginVersion: string | undefined
+
+/** This plugin's own version, from its manifest (the engine does not pass it). */
+async function ownVersion($: EngineInterface): Promise<string> {
+  if (pluginVersion === undefined) {
+    const text = await $.fs.read(`${$.plugin.root}/.claude-plugin/plugin.json`).catch(() => undefined)
+    try { pluginVersion = String((JSON.parse(String(text)) as { version?: unknown }).version ?? '') } catch { pluginVersion = '' }
+  }
+  return pluginVersion
+}
+
+/** The line kata:config adds when the connected page is older than the plugin (or records no version). */
+function pageUpdateNote(page: string, plugin: string): string | undefined {
+  if (!page || !plugin) return undefined
+  if (page !== 'none' && (compareVersions(page, plugin) ?? 0) >= 0) return undefined
+  const was = page === 'none' ? 'a Kata older than 0.2.1 (it records no version)' : `Kata ${page}`
+  return `- note: the Kata Library page comes from ${was}; this plugin is Kata ${plugin}. Its commands and modes run as they are. Its screens are out of date: tell the user once, at the next /kata or /kata doctor, that /kata-setup --update brings the page up to date (it backs up the library, publishes the new page to the same link and checks nothing was lost).`
+}
 let librarySource: KataLibraryInfo['source'] = 'bundled'
 
 async function markSynced($: EngineInterface): Promise<void> {
@@ -868,6 +893,8 @@ export const register: Register = (on, options) => {
     if (source === 'artifact' && pageMovedTo) {
       lines.push(`- warning: the Kata Library page says its library now lives in the Google Drive folder ${pageMovedTo}; the page's own commands and modes are out of date. Do not run them: follow the folder (the /kata skill's section 1a) and point to /kata-setup --drive ${pageMovedTo}.`)
     }
+    const outdated = source === 'artifact' && artifactUrl ? pageUpdateNote(pageKata, await ownVersion($)) : undefined
+    if (outdated) lines.push(outdated)
     if (source === 'artifact' && !artifactUrl) {
       lines.push('- warning: the library source is artifact but no artifact URL is set; Kata falls back to the local file, else the bundled (empty) library. Say so when you run /kata, and point to /kata-setup.')
     }
