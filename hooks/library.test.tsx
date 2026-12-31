@@ -242,3 +242,41 @@ test('/kata-refresh pulls the artifact on demand and reports the counts', { opti
   const second = await $.command.run(typed('kata-refresh'))
   expect(second.text).toBe('Kata library is up to date with the artifact: 1 modes, 1 commands.')
 })
+
+/** How /config shows one of Kata's rows, after the mod's config.describe hook. */
+async function row($: Engine, on: On, field: string) {
+  engine(on, newWorld(), newSeen())
+  await start($)
+  return $.config.describe({ key: `kata.${field}`, label: field, description: 'from the manifest', isHidden: false, provider: { plugin: 'kata', tier: 'user' } } as never)
+}
+
+test('/config names the three library sources and the installed Kata', async ($, on) => {
+  const source = await row($, on, 'source')
+  expect(source.description).toContain('artifact: a Kata Library page on claude.ai. drive: a Google Drive folder. local:')
+  expect(source.description).toContain('Installed: Kata 0.2.1.')
+  expect(source.isHidden).toBe(false)
+})
+
+test('with the page as the source, /config hides the Google Drive fields and shows the page link', { options: { source: 'artifact' } }, async ($, on) => {
+  expect((await row($, on, 'artifactUrl')).isHidden).toBe(false)
+  for (const field of ['driveFolder', 'drivePath', 'driveLabel']) expect((await $.config.describe({ key: `kata.${field}`, label: field, isHidden: false, provider: { plugin: 'kata', tier: 'user' } } as never)).isHidden).toBe(true)
+})
+
+test('with Google Drive as the source, /config shows the Drive fields and hides an empty page link', { options: { source: 'drive' } }, async ($, on) => {
+  expect((await row($, on, 'driveFolder')).isHidden).toBe(false)
+  for (const field of ['drivePath', 'driveLabel']) expect((await $.config.describe({ key: `kata.${field}`, label: field, isHidden: false, provider: { plugin: 'kata', tier: 'user' } } as never)).isHidden).toBe(false)
+  expect((await $.config.describe({ key: 'kata.artifactUrl', label: 'artifactUrl', isHidden: false, provider: { plugin: 'kata', tier: 'user' } } as never)).isHidden).toBe(true)
+})
+
+test('a field that holds a value stays in /config whatever the source', { options: { source: 'local', artifactUrl: URL, driveFolder: '1Folder' } }, async ($, on) => {
+  expect((await row($, on, 'artifactUrl')).isHidden).toBe(false)
+  expect((await $.config.describe({ key: 'kata.driveFolder', label: 'driveFolder', isHidden: false, provider: { plugin: 'kata', tier: 'user' } } as never)).isHidden).toBe(false)
+  expect((await $.config.describe({ key: 'kata.drivePath', label: 'drivePath', isHidden: false, provider: { plugin: 'kata', tier: 'user' } } as never)).isHidden).toBe(true)
+})
+
+test("/config rows of other plugins and Kata's other settings are left as they are", async ($, on) => {
+  const other = await row($, on, 'notify')
+  expect(other).toEqual({ label: 'notify', description: 'from the manifest', isHidden: false })
+  const theirs = await $.config.describe({ key: 'other.source', label: 'Source', isHidden: false, provider: { plugin: 'other', tier: 'user' } } as never)
+  expect(theirs.description).toBeUndefined()
+})

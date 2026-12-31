@@ -96,6 +96,9 @@ export function engine(on: On, world: World, seen: Seen, env: Record<string, str
     seen.notifications.push(e.text)
     return { value: { isSent: true, channel: 'terminal_bell' } }
   })
+  // The /config menu beneath the mod: a row presents as the manifest declares it.
+  on('config.describe', (_, e) => ({ label: e.label, ...(e.description === undefined ? {} : { description: e.description }), isHidden: e.isHidden }))
+  on('ui.invalidate', () => ({ value: undefined }))
   on('ui.open', (_, e) => {
     seen.opened.push(e.id)
     return { value: { isPlaced: true } }

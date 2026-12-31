@@ -750,8 +750,23 @@ export const register: Register = (on, options) => {
   const driveLabel = String(options.driveLabel ?? '').trim()
   const syncUrl = useArtifact ? artifactUrl : ''
 
+  // /config: the source row names its three choices and the installed Kata; the fields of the other sources hide.
+  // Changing a field reloads this module with the new options, so the rows follow the source chosen.
+  on('config.describe', async ($, e, next) => {
+    const row = await next(e)
+    const field = e.key.startsWith(`${$.plugin.name}.`) ? e.key.slice($.plugin.name.length + 1) : ''
+    if (field === 'source') {
+      const version = await ownVersion($)
+      return { ...row, description: `artifact: a Kata Library page on claude.ai. drive: a Google Drive folder. local: only this computer's library file.${version ? ` Installed: Kata ${version}.` : ''}` }
+    }
+    const shown = { artifactUrl: source === 'artifact' || artifactUrl !== '', driveFolder: source === 'drive' || driveFolder !== '', drivePath: source === 'drive' || drivePath !== '', driveLabel: source === 'drive' || driveLabel !== '' } as Record<string, boolean>
+    if (field in shown && !shown[field]) return { ...row, isHidden: true }
+    return row
+  })
+
   on('session.start', async ($, e, next) => {
     const started = await next(e)
+    $.ui.invalidate('config.describe')
     await $.command.register({ name: 'kata-panel', description: 'Open the Kata pane: the run, its steps, issues and branch, and the library' })
     await $.command.register({ name: 'kata-refresh', description: 'Pull the Kata library from where it lives now and re-register its slash commands' })
     await aliasKata($).catch(() => undefined)

@@ -72,11 +72,13 @@ Customize → Plugins → Add → **Add marketplace** → `DeepanshuGautam/kata`
 
 ### Updating Kata
 
-Update the plugin from a shell, then restart Claude Code:
+How Kata updates depends on how you installed it; `/kata doctor` says which version you have, whether a newer one is out, and which of these applies:
 
-```bash
-claude plugin update kata@kata-dojo
-```
+- **From the marketplace in a terminal** (`kata@kata-dojo`): `claude plugin update kata@kata-dojo` in a shell, then restart Claude Code.
+- **Through claude.ai** (Customize → Plugins, shown as `kata@synced`): claude.ai keeps the copy for your account and every Claude Code session takes it at start. Update Kata there, or remove it and add it again from the `DeepanshuGautam/kata` marketplace; the next session picks it up.
+- **From source** (`claude --plugin-dir`): `git pull` in your checkout.
+
+`/config` shows the installed version under **Library source**, beside its three choices: `artifact` (a Kata Library page on claude.ai), `drive` (a Google Drive folder) and `local` (only this computer). It shows the fields of the source you choose.
 
 Your Kata Library page is a page you published once, so updating the plugin leaves it as it was. When the page is older than the plugin, `/kata` and `/kata doctor` say so; bring it up to date with:
 
