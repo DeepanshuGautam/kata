@@ -4,6 +4,8 @@ All notable changes to Kata are recorded here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-31
+
 ### Added
 - `/config` names the three library sources under **Library source** (`artifact`, a Kata Library page; `drive`, a Google Drive folder; `local`, only this computer) with the installed Kata version, and shows only the fields of the chosen source. `/kata doctor` compares the installed version with the newest release on GitHub and names the way to update for this install (a terminal marketplace install, the copy claude.ai keeps for the account, or a working copy); the README says the same. Installs older than 0.2.1 show neither: update them by hand once.
 - Updating a Kata Library page without losing its library: `/kata-setup --update` backs up the commands, modes and settings, publishes the plugin's page to the same link with every capability, records its version and checks every command and mode is still there, writing back only what is missing. A page records the Kata it comes from in `settings/page` (ADR 16); `/kata` and `/kata doctor` say when the page is older than the plugin, and the page's Settings show its version. The README says how to update the plugin and the page.
@@ -133,7 +135,8 @@ First public release.
 - README snapshots of the band and the pane (`docs/images/`).
 - Plugin tests for the guard, band, status line, toasts, notifications, pane, library sync and slash commands; plugin icon; CI workflow.
 
-[Unreleased]: https://github.com/DeepanshuGautam/kata/compare/kata--v0.2.0...HEAD
+[Unreleased]: https://github.com/DeepanshuGautam/kata/compare/kata--v0.2.1...HEAD
+[0.2.1]: https://github.com/DeepanshuGautam/kata/compare/kata--v0.2.0...kata--v0.2.1
 [0.2.0]: https://github.com/DeepanshuGautam/kata/compare/kata--v0.1.1...kata--v0.2.0
 [0.1.1]: https://github.com/DeepanshuGautam/kata/compare/kata--v0.1.0...kata--v0.1.1
 [0.1.0]: https://github.com/DeepanshuGautam/kata/releases/tag/kata--v0.1.0
